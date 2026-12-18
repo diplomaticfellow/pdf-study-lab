@@ -62,7 +62,7 @@ function App(){
  const addAnnotation=(input:NewPDFAnnotationInput)=>{const now=Date.now();saveAnnotations([...annotations,{...input,id:uid(),createdAt:now,updatedAt:now} as PDFAnnotation])};
  const updateAnnotation=(id:string,patch:{text?:string;x?:number;y?:number;w?:number;h?:number;fontSize?:number})=>saveAnnotations(annotations.map(a=>a.id===id?{...a,...patch,updatedAt:Date.now()} as PDFAnnotation:a));
  const deleteAnnotation=(id:string)=>saveAnnotations(annotations.filter(a=>a.id!==id));
- const noteLinks=(note:StudyNote)=>{const wiki=Array.from(note.content.matchAll(/\[\[([^\]]+)\]\]/g)).map(m=>m[1]!.trim());return data.notes.filter(n=>n.id!==note.id&&(note.links.includes(n.id)||wiki.some(w=>w.toLowerCase()===n.title.toLowerCase())))};
+ const noteLinks=(note:StudyNote)=>{const wiki=Array.from(note.content.matchAll(/\[\[([^\]]+)\]\]/g)).map(m=>m[1]!.trim());return data.notes.filter(n=>n.id!==note.id&&(note.links.includes(n.id)||wiki.some(w=>w.toLowerCase()===n.title.toLowerCase())||note.linkedPassages.some(id=>n.linkedPassages.includes(id))))};
  const backlinks=(note:StudyNote)=>data.notes.filter(n=>n.id!==note.id&&noteLinks(n).some(target=>target.id===note.id));
  const stableNoteNumber=(note:StudyNote)=>[...data.notes].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)).findIndex(n=>n.id===note.id)+1;
  const graphNodes=data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search)));
