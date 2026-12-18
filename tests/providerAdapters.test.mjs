@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { asRecord, asText, firstArray, languageOf, stablePassageId, toPlainText } from "../api/providers/shared.ts";
+import { asRecord, asText, firstArray, languageOf, stablePassageId, toPlainText } from "../server/providers/shared.ts";
 
 test("provider helpers normalize optional values without throwing", () => {
   assert.deepEqual(asRecord(null), {});
