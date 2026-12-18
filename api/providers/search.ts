@@ -16,7 +16,7 @@ export function normalizeTurath(value: unknown): ProviderSearchResult[] {
     const author = asText(row.author, row.authorName, asRecord(row.author).name);
     return { provider: "turath", providerId: id, title, author, language: languageOf(title, author),
       sourceUrl: asText(row.url, row.sourceUrl) || `https://turath.io/book/${id}`,
-      description: toPlainText(asText(row.snippet, row.text, row.content, row.excerpt)).slice(0, 420),
+      description: toPlainText(asText(row.snip, row.snippet, row.text, row.content, row.excerpt)).slice(0, 420),
       category: asText(row.category, meta.category, meta.cat_id, asRecord(row.category).name), edition: asText(row.edition, meta.details), year: asText(row.year) };
   }).filter((item): item is ProviderSearchResult => item !== null);
 }
