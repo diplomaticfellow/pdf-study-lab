@@ -11,7 +11,7 @@ function metadataFrom(body: Record<string, unknown>) {
     science: asText(body.category), edition: asText(body.edition), year: asText(body.year) };
 }
 const bookCache = new Map<string, { book: ProviderBook; cachedAt: number }>();
-function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: ReturnType<typeof metadataFrom>): ProviderBook {
+export function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: ReturnType<typeof metadataFrom>): ProviderBook {
   const root = asRecord(raw);
   const book = asRecord(root.book);
   const source = Object.keys(book).length ? book : root;
