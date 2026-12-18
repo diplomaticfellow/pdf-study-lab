@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0",
+    "dev": "concurrently -k \"tsx server/dev.ts\" \"vite --host 0.0.0.0\"",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
+    "preview": "concurrently -k \"tsx server/dev.ts\" \"vite preview --host 0.0.0.0\"",
     "pdfs:scan": "node scripts/generate-pdf-manifest.mjs",
     "predev": "npm run pdfs:scan",
     "prebuild": "npm run pdfs:scan",
@@ -34,6 +34,9 @@
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "@types/node": "^22.15.30",
+    "concurrently": "^9.2.1",
+    "tsx": "^4.20.3"
   }
 }
