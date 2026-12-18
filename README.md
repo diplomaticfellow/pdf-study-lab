@@ -31,3 +31,5 @@ No external credentials are required for local-first features. Source integratio
 ## Structured book import
 
 The importer accepts TXT, Markdown, HTML, or JSON using the [book import schema](docs/book-import.schema.json). See the [Arabic book example](docs/book-import.example.json). Include passages as strings or objects with a `text` field; optional metadata includes science, sub-science, stage, language, edition and source provenance. Native Shamela/Turath database formats are not yet imported directly; convert authorized exports into this documented JSON shape first.
+
+See [Shamela and Turath import notes](docs/shamela-turath-import.md) for the supported JSON structures and provenance guidance.
