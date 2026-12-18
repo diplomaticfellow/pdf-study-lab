@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { asRecord, asText, firstArray, languageOf, stablePassageId, toPlainText } from "../server/providers/shared.ts";
+import { allowRequest, asRecord, asText, firstArray, languageOf, stablePassageId, toPlainText } from "../server/providers/shared.ts";
 
 test("provider helpers normalize optional values without throwing", () => {
   assert.deepEqual(asRecord(null), {});
@@ -30,4 +30,12 @@ test("provider passage IDs are namespaced and stable", () => {
 test("provider HTML snippets are converted to readable text", () => {
   assert.equal(toPlainText("<p>بسم الله</p><p>الحمد لله</p>"), "بسم الله\n الحمد لله");
   assert.equal(toPlainText("Plain text"), "Plain text");
+});
+
+test("provider API rate limits are isolated by client and operation key", () => {
+  const key = "test-client-" + Math.random();
+  assert.equal(allowRequest(key, 2, 60_000), true);
+  assert.equal(allowRequest(key, 2, 60_000), true);
+  assert.equal(allowRequest(key, 2, 60_000), false);
+  assert.equal(allowRequest(key + "-other", 2, 60_000), true);
 });
