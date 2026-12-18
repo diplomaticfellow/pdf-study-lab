@@ -1,688 +1,196 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Clock, Pencil, Trash2, X } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
-import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation } from "./pdfTypes";
+import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol } from "./pdfTypes";
 import { formatTimestamp } from "./pdfTypes";
 
-export type PDFToolMode = "select" | "highlight" | "underline" | "text";
-
+export type PDFToolMode = "select" | "highlight" | "underline" | "text" | PDFRevisionSymbol;
 interface PDFPageCanvasProps {
-  pdfDoc: PDFDocumentProxy;
-  pageNumber: number;
-  containerWidth: number;
-  zoom: number;
-  defaultAspectRatio: number;
-  activeTool: PDFToolMode;
-  activeColor: string;
-  annotations: PDFAnnotation[];
-  currentLessonNumber: number;
-  currentLessonTitle: string;
-  liveSeconds: number;
-  playerReady: boolean;
-  onAddAnnotation: (input: NewPDFAnnotationInput) => void;
-  onUpdateText: (
-    id: string,
-    updates: Partial<Pick<PDFTextAnnotation, "text" | "x" | "y" | "w" | "h" | "fontSize">>,
-  ) => void;
-  onDeleteAnnotation: (id: string) => void;
-  onJumpToLectureTimestamp: (lessonNumber: number | undefined, seconds: number) => void;
-  registerPageElement: (pageNumber: number, el: HTMLDivElement | null) => void;
+ pdfDoc:PDFDocumentProxy; pageNumber:number; containerWidth:number; zoom:number; defaultAspectRatio:number;
+ activeTool:PDFToolMode; activeColor:string; activeStars:1|2|3; annotations:PDFAnnotation[];
+ currentLessonNumber:number; currentLessonTitle:string; liveSeconds:number; playerReady:boolean; bookmarked:boolean;
+ onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
+ onUpdateText:(id:string,updates:Partial<Pick<PDFTextAnnotation,"text"|"x"|"y"|"w"|"h"|"fontSize"|"fontFamily"|"bold"|"italic"|"underline"|"textColor"|"backgroundColor"|"backgroundOpacity"|"textAlign"|"padding">>)=>void;
+ onDeleteAnnotation:(id:string)=>void; onJumpToLectureTimestamp:(lessonNumber:number|undefined,seconds:number)=>void;
+ registerPageElement:(pageNumber:number,el:HTMLDivElement|null)=>void;
 }
+type Point={x:number;y:number};
+type Rect=Point&{w:number;h:number};
+type ResizeEdge="n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw";
+type ResizeStart={id:string;clientX:number;clientY:number;rect:Rect;edge:ResizeEdge};
+function clamp(value:number,min:number,max:number){return Math.max(min,Math.min(max,value))}
+function alphaColor(color:string,opacity:number){
+ const clean=color.replace("#","");
+ if(clean.length!==6)return "transparent";
+ const r=parseInt(clean.slice(0,2),16),g=parseInt(clean.slice(2,4),16),b=parseInt(clean.slice(4,6),16);
+ return "rgba("+r+","+g+","+b+","+clamp(opacity,0,1)+")";
+}
+const FONT_STACKS={auto:"inherit",sans:"Arial, sans-serif",serif:"Georgia, serif",arabic:'Amiri, "Noto Naskh Arabic", serif'} as const;
 
-type Point = { x: number; y: number };
-type TextBoxRect = Point & { w: number; h: number };
-type ResizeStart = {
-  id: string;
-  clientX: number;
-  clientY: number;
-  width: number;
-  height: number;
-  maxWidth: number;
-  maxHeight: number;
-};
+export function PDFPageCanvas(props:PDFPageCanvasProps){
+ const {pdfDoc,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,annotations,onAddAnnotation,onUpdateText,onDeleteAnnotation,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
+ const wrapperRef=useRef<HTMLDivElement|null>(null),canvasRef=useRef<HTMLCanvasElement|null>(null),overlayRef=useRef<HTMLDivElement|null>(null);
+ const [isNearViewport,setIsNearViewport]=useState(pageNumber<=3);
+ const [baseSize,setBaseSize]=useState<{width:number;height:number}|null>(null);
+ const [dragOrigin,setDragOrigin]=useState<Point|null>(null),[dragCurrent,setDragCurrent]=useState<Point|null>(null);
+ const [draftTextBox,setDraftTextBox]=useState<Rect|null>(null),[draftText,setDraftText]=useState(""),[draftReference,setDraftReference]=useState("");
+ const [linkLectureTime,setLinkLectureTime]=useState(false);
+ const [selectedTextId,setSelectedTextId]=useState<string|null>(null),[editingTextId,setEditingTextId]=useState<string|null>(null),[editText,setEditText]=useState("");
+ const [selectedSymbolId,setSelectedSymbolId]=useState<string|null>(null);
+ const [resizeStart,setResizeStart]=useState<ResizeStart|null>(null),[resizePreview,setResizePreview]=useState<{id:string;rect:Rect}|null>(null);
+ const [moveStart,setMoveStart]=useState<{id:string;clientX:number;clientY:number;rect:Rect}|null>(null),[movePreview,setMovePreview]=useState<{id:string;rect:Rect}|null>(null);
+ const targetCssWidth=Math.max(220,(containerWidth>0?containerWidth-24:360)*zoom);
+ const cssWidth=targetCssWidth,cssHeight=baseSize?(baseSize.height/baseSize.width)*cssWidth:cssWidth*defaultAspectRatio;
+ const textBoxes=annotations.filter((a):a is PDFTextAnnotation=>a.type==="text");
+ const symbols=annotations.filter(a=>a.type==="symbol");
 
-export function PDFPageCanvas({
-  pdfDoc,
-  pageNumber,
-  containerWidth,
-  zoom,
-  defaultAspectRatio,
-  activeTool,
-  activeColor,
-  annotations,
-  currentLessonNumber,
-  currentLessonTitle,
-  liveSeconds,
-  playerReady,
-  onAddAnnotation,
-  onUpdateText,
-  onDeleteAnnotation,
-  onJumpToLectureTimestamp,
-  registerPageElement,
-}: PDFPageCanvasProps) {
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
+ useEffect(()=>{const selected=textBoxes.find(a=>a.id===selectedTextId);if(!selected){setEditingTextId(null);return}setEditText(selected.text)},[selectedTextId,annotations]);
+ useEffect(()=>{const element=wrapperRef.current;if(!element||typeof IntersectionObserver==="undefined"){setIsNearViewport(true);return}const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))setIsNearViewport(true)},{rootMargin:"700px 0px"});observer.observe(element);return()=>observer.disconnect()},[]);
+ useEffect(()=>{
+  if(!isNearViewport)return;
+  let cancelled=false,renderTask:RenderTask|null=null;
+  pdfDoc.getPage(pageNumber).then(page=>{
+   if(cancelled)return;
+   const unscaled=page.getViewport({scale:1});
+   setBaseSize(previous=>previous&&previous.width===unscaled.width&&previous.height===unscaled.height?previous:{width:unscaled.width,height:unscaled.height});
+   const canvas=canvasRef.current;if(!canvas)return;
+   const displayScale=targetCssWidth/unscaled.width,dpr=typeof window!=="undefined"?Math.min(window.devicePixelRatio||1,2):1;
+   const viewport=page.getViewport({scale:displayScale*dpr});
+   canvas.width=Math.max(1,Math.floor(viewport.width));canvas.height=Math.max(1,Math.floor(viewport.height));
+   const context=canvas.getContext("2d",{alpha:false});if(!context)return;
+   context.fillStyle="#ffffff";context.fillRect(0,0,canvas.width,canvas.height);
+   renderTask=page.render({canvas,viewport,background:"#ffffff"});return renderTask.promise;
+  }).catch((error:unknown)=>{if(error&&typeof error==="object"&&"name"in error&&error.name==="RenderingCancelledException")return;if(!cancelled)console.error("Failed to render PDF page "+pageNumber,error)});
+  return()=>{cancelled=true;try{renderTask?.cancel()}catch{}};
+ },[pdfDoc,pageNumber,isNearViewport,targetCssWidth]);
 
-  const [isNearViewport, setIsNearViewport] = useState(pageNumber <= 3);
-  const [baseSize, setBaseSize] = useState<{ width: number; height: number } | null>(null);
-  const [dragOrigin, setDragOrigin] = useState<Point | null>(null);
-  const [dragCurrent, setDragCurrent] = useState<Point | null>(null);
-  const [draftTextBox, setDraftTextBox] = useState<TextBoxRect | null>(null);
-  const [draftText, setDraftText] = useState("");
-  const [linkLectureTime, setLinkLectureTime] = useState(false);
-  const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
-  const [editingTextId, setEditingTextId] = useState<string | null>(null);
-  const [editText, setEditText] = useState("");
-  const [resizeStart, setResizeStart] = useState<ResizeStart | null>(null);
-  const [resizePreview, setResizePreview] = useState<{ id: string; w: number; h: number } | null>(null);
-  const [moveStart, setMoveStart] = useState<{ id: string; clientX: number; clientY: number; x: number; y: number; w: number; h: number } | null>(null);
-  const [movePreview, setMovePreview] = useState<{ id: string; x: number; y: number } | null>(null);
+ const getRelativeCoords=(clientX:number,clientY:number):Point=>{
+  const rect=overlayRef.current?.getBoundingClientRect();if(!rect||!rect.width||!rect.height)return{x:.5,y:.5};
+  return{x:clamp((clientX-rect.left)/rect.width,0,1),y:clamp((clientY-rect.top)/rect.height,0,1)};
+ };
+ const handlePointerDown=(event:React.PointerEvent<HTMLDivElement>)=>{
+  if(activeTool==="select"||(event.target as HTMLElement).closest("[data-annot-ui]"))return;
+  const point=getRelativeCoords(event.clientX,event.clientY);
+  try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+  setDragOrigin(point);setDragCurrent(point);
+  if(activeTool==="text"){setSelectedTextId(null);setSelectedSymbolId(null);setDraftTextBox(null)}
+ };
+ const handlePointerMove=(event:React.PointerEvent<HTMLDivElement>)=>{
+  const rect=overlayRef.current?.getBoundingClientRect();
+  if(moveStart&&rect&&rect.width>0&&rect.height>0){
+   setMovePreview({id:moveStart.id,rect:{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)}});return;
+  }
+  if(resizeStart&&rect&&rect.width>0&&rect.height>0){
+   const dx=(event.clientX-resizeStart.clientX)/rect.width,dy=(event.clientY-resizeStart.clientY)/rect.height;
+   let {x,y,w,h}=resizeStart.rect;const edge=resizeStart.edge;
+   if(edge.includes("e"))w=clamp(w+dx,.035,1-x);
+   if(edge.includes("s"))h=clamp(h+dy,.025,1-y);
+   if(edge.includes("w")){const right=x+w;x=clamp(x+dx,0,right-.035);w=right-x}
+   if(edge.includes("n")){const bottom=y+h;y=clamp(y+dy,0,bottom-.025);h=bottom-y}
+   setResizePreview({id:resizeStart.id,rect:{x,y,w,h}});return;
+  }
+  if(!dragOrigin)return;
+  setDragCurrent(getRelativeCoords(event.clientX,event.clientY));
+ };
+ const handlePointerUp=(event:React.PointerEvent<HTMLDivElement>)=>{
+  const rect=overlayRef.current?.getBoundingClientRect();
+  if(moveStart){
+   if(rect&&rect.width>0&&rect.height>0){const next=movePreview?.rect??{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)};onUpdateText(moveStart.id,{x:next.x,y:next.y})}
+   setMoveStart(null);setMovePreview(null);return;
+  }
+  if(resizeStart){
+   const next=resizePreview?.rect??resizeStart.rect;onUpdateText(resizeStart.id,next);setResizeStart(null);setResizePreview(null);return;
+  }
+  if(!dragOrigin){setDragCurrent(null);return}
+  try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
+  const point=getRelativeCoords(event.clientX,event.clientY);
+  if(activeTool==="highlight"){
+   const x=Math.min(dragOrigin.x,point.x),y=Math.min(dragOrigin.y,point.y);
+   onAddAnnotation({type:"highlight",page:pageNumber,color:activeColor,x,y,w:Math.min(1-x,Math.max(.035,Math.abs(point.x-dragOrigin.x))),h:Math.min(1-y,Math.max(.018,Math.abs(point.y-dragOrigin.y)))});
+  }else if(activeTool==="underline"){
+   const x1=Math.min(dragOrigin.x,point.x),x2=Math.max(x1+.035,Math.max(dragOrigin.x,point.x));
+   onAddAnnotation({type:"underline",page:pageNumber,color:activeColor,x1,y1:dragOrigin.y,x2:Math.min(1,x2),y2:dragOrigin.y});
+  }else if(activeTool==="text"){
+   const rawW=Math.abs(point.x-dragOrigin.x),rawH=Math.abs(point.y-dragOrigin.y);
+   const w=Math.min(1,Math.max(.12,rawW)),h=Math.min(1,Math.max(.045,rawH));
+   const x=Math.min(Math.min(dragOrigin.x,point.x),1-w),y=Math.min(Math.min(dragOrigin.y,point.y),1-h);
+   setDraftText("");setDraftReference("");setLinkLectureTime(false);setDraftTextBox({x,y,w,h});
+  }else if(activeTool==="tick"||activeTool==="square"||activeTool==="arrow"||activeTool==="star"){
+   onAddAnnotation({type:"symbol",page:pageNumber,color:activeColor,x:point.x,y:point.y,symbol:activeTool,stars:activeTool==="star"?activeStars:undefined});
+  }
+  setDragOrigin(null);setDragCurrent(null);
+ };
+ const saveTextBox=(event:React.FormEvent)=>{
+  event.preventDefault();if(!draftTextBox||!draftText.trim())return;
+  onAddAnnotation({type:"text",page:pageNumber,color:activeColor,...draftTextBox,fontSize:14,fontFamily:"auto",bold:false,italic:false,underline:false,textColor:"#171310",backgroundColor:"#fff0c8",backgroundOpacity:0,textAlign:"left",padding:0,referenceNumber:draftReference.trim()||undefined,text:draftText.trim(),lessonNumber:linkLectureTime?currentLessonNumber:undefined,lectureSeconds:linkLectureTime&&playerReady?liveSeconds:undefined,lectureTimestampFormatted:linkLectureTime&&playerReady?formatTimestamp(liveSeconds):undefined});
+  setDraftTextBox(null);setDraftText("");setSelectedTextId(null);
+ };
+ const previewHighlight=dragOrigin&&dragCurrent&&activeTool==="highlight"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.max(.02,Math.abs(dragCurrent.x-dragOrigin.x)),h:Math.max(.012,Math.abs(dragCurrent.y-dragOrigin.y))}:null;
+ const previewUnderline=dragOrigin&&dragCurrent&&activeTool==="underline"?{x1:Math.min(dragOrigin.x,dragCurrent.x),x2:Math.max(Math.min(dragOrigin.x,dragCurrent.x)+.02,Math.max(dragOrigin.x,dragCurrent.x)),y:dragOrigin.y}:null;
+ const previewTextBox=dragOrigin&&dragCurrent&&activeTool==="text"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
+ const startMove=(event:React.PointerEvent<HTMLDivElement>,item:PDFTextAnnotation)=>{
+  if(activeTool!=="select"||editingTextId===item.id||(event.target as HTMLElement).closest("[data-annot-control]"))return;
+  event.preventDefault();event.stopPropagation();try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+  setSelectedTextId(item.id);setSelectedSymbolId(null);setMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
+  setMovePreview({id:item.id,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
+ };
+ const startResize=(event:React.PointerEvent<HTMLButtonElement>,item:PDFTextAnnotation,edge:ResizeEdge)=>{
+  event.preventDefault();event.stopPropagation();try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+  setSelectedTextId(item.id);setResizeStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h},edge});
+  setResizePreview({id:item.id,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
+ };
+ const toolHandleStyle=(position:Record<string,string>):React.CSSProperties=>({position:"absolute",width:9,height:9,borderRadius:2,background:"#d8aa63",border:"1px solid #4b2618",zIndex:30,...position});
+ const resizeHandles: {edge:ResizeEdge;style:React.CSSProperties}[]=[
+  {edge:"nw",style:toolHandleStyle({left:"-5px",top:"-5px",cursor:"nwse-resize"})},
+  {edge:"n",style:toolHandleStyle({left:"calc(50% - 4px)",top:"-5px",cursor:"ns-resize"})},
+  {edge:"ne",style:toolHandleStyle({right:"-5px",top:"-5px",cursor:"nesw-resize"})},
+  {edge:"e",style:toolHandleStyle({right:"-5px",top:"calc(50% - 4px)",cursor:"ew-resize"})},
+  {edge:"se",style:toolHandleStyle({right:"-5px",bottom:"-5px",cursor:"nwse-resize"})},
+  {edge:"s",style:toolHandleStyle({left:"calc(50% - 4px)",bottom:"-5px",cursor:"ns-resize"})},
+  {edge:"sw",style:toolHandleStyle({left:"-5px",bottom:"-5px",cursor:"nesw-resize"})},
+  {edge:"w",style:toolHandleStyle({left:"-5px",top:"calc(50% - 4px)",cursor:"ew-resize"})},
+ ];
+ const isArabic=(value:string)=>/[\u0600-\u06FF]/.test(value);
 
-  const targetCssWidth = Math.max(220, (containerWidth > 0 ? containerWidth - 24 : 360) * zoom);
-  const cssWidth = targetCssWidth;
-  const cssHeight = baseSize
-    ? (baseSize.height / baseSize.width) * cssWidth
-    : cssWidth * defaultAspectRatio;
-
-  const textBoxes = annotations.filter((item): item is PDFTextAnnotation => item.type === "text");
-
-  useEffect(() => {
-    const selected = textBoxes.find((item) => item.id === selectedTextId);
-    if (!selected) {
-      setEditingTextId(null);
-      return;
-    }
-    setEditText(selected.text);
-  }, [selectedTextId, annotations]);
-
-  useEffect(() => {
-    const element = wrapperRef.current;
-    if (!element || typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setIsNearViewport(true);
-      },
-      { rootMargin: "700px 0px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!isNearViewport) return;
-    let cancelled = false;
-    let renderTask: RenderTask | null = null;
-
-    pdfDoc
-      .getPage(pageNumber)
-      .then((page) => {
-        if (cancelled) return;
-        const unscaled = page.getViewport({ scale: 1 });
-        setBaseSize((previous) =>
-          previous && previous.width === unscaled.width && previous.height === unscaled.height
-            ? previous
-            : { width: unscaled.width, height: unscaled.height },
-        );
-
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const displayScale = targetCssWidth / unscaled.width;
-        const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-        const renderViewport = page.getViewport({ scale: displayScale * dpr });
-        canvas.width = Math.max(1, Math.floor(renderViewport.width));
-        canvas.height = Math.max(1, Math.floor(renderViewport.height));
-        const context = canvas.getContext("2d", { alpha: false });
-        if (!context) return;
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-
-        renderTask = page.render({
-          canvas,
-          viewport: renderViewport,
-          background: "#ffffff",
-        });
-        return renderTask.promise;
-      })
-      .catch((error: unknown) => {
-        if (
-          error &&
-          typeof error === "object" &&
-          "name" in error &&
-          error.name === "RenderingCancelledException"
-        ) return;
-        if (!cancelled) console.error(`Failed to render PDF page ${pageNumber}:`, error);
-      });
-
-    return () => {
-      cancelled = true;
-      try {
-        renderTask?.cancel();
-      } catch {
-        // Ignore cancellation errors from rapidly changing pages or zoom.
-      }
-    };
-  }, [pdfDoc, pageNumber, isNearViewport, targetCssWidth]);
-
-  const getRelativeCoords = (clientX: number, clientY: number): Point => {
-    const rect = overlayRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0 || rect.height === 0) return { x: 0.5, y: 0.5 };
-    return {
-      x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)),
-    };
-  };
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (activeTool === "select") return;
-    if ((event.target as HTMLElement).closest("[data-annot-ui]")) return;
-
-    const point = getRelativeCoords(event.clientX, event.clientY);
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture is unavailable in jsdom and some touch browsers.
-    }
-    setDragOrigin(point);
-    setDragCurrent(point);
-    if (activeTool === "text") {
-      setSelectedTextId(null);
-      setDraftTextBox(null);
-    }
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (moveStart) {
-      const rect = overlayRef.current?.getBoundingClientRect();
-      if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      setMovePreview({
-        id: moveStart.id,
-        x: Math.max(0, Math.min(1 - moveStart.w, moveStart.x + (event.clientX - moveStart.clientX) / rect.width)),
-        y: Math.max(0, Math.min(1 - moveStart.h, moveStart.y + (event.clientY - moveStart.clientY) / rect.height)),
-      });
-      return;
-    }
-    if (resizeStart) {
-      const rect = overlayRef.current?.getBoundingClientRect();
-      if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      const w = Math.max(0.12, Math.min(resizeStart.maxWidth, resizeStart.width + (event.clientX - resizeStart.clientX) / rect.width));
-      const h = Math.max(0.06, Math.min(resizeStart.maxHeight, resizeStart.height + (event.clientY - resizeStart.clientY) / rect.height));
-      setResizePreview({ id: resizeStart.id, w, h });
-      return;
-    }
-    if (!dragOrigin || (activeTool !== "highlight" && activeTool !== "underline" && activeTool !== "text")) return;
-    setDragCurrent(getRelativeCoords(event.clientX, event.clientY));
-  };
-
-  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (moveStart) {
-      const rect = overlayRef.current?.getBoundingClientRect();
-      if (rect && rect.width > 0 && rect.height > 0) {
-        const x = Math.max(0, Math.min(0.92, moveStart.x + (event.clientX - moveStart.clientX) / rect.width));
-        const y = Math.max(0, Math.min(0.95, moveStart.y + (event.clientY - moveStart.clientY) / rect.height));
-        onUpdateText(moveStart.id, { x, y });
-      }
-      setMoveStart(null);
-      setMovePreview(null);
-      return;
-    }
-    if (resizeStart) {
-      const rect = overlayRef.current?.getBoundingClientRect();
-      let w = resizeStart.width;
-      let h = resizeStart.height;
-      if (rect && rect.width > 0 && rect.height > 0) {
-        w = Math.max(
-          0.12,
-          Math.min(resizeStart.maxWidth, resizeStart.width + (event.clientX - resizeStart.clientX) / rect.width),
-        );
-        h = Math.max(
-          0.06,
-          Math.min(resizeStart.maxHeight, resizeStart.height + (event.clientY - resizeStart.clientY) / rect.height),
-        );
-      }
-      onUpdateText(resizeStart.id, { w, h });
-      setResizeStart(null);
-      setResizePreview(null);
-      return;
-    }
-
-    if (!dragOrigin) {
-      setDragCurrent(null);
-      return;
-    }
-
-    try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    } catch {
-      // Ignore uncaptured pointer release.
-    }
-
-    const point = getRelativeCoords(event.clientX, event.clientY);
-    if (activeTool === "highlight") {
-      const x = Math.min(dragOrigin.x, point.x);
-      const y = Math.min(dragOrigin.y, point.y);
-      const w = Math.max(0.05, Math.abs(point.x - dragOrigin.x));
-      const h = Math.max(0.024, Math.abs(point.y - dragOrigin.y));
-      onAddAnnotation({
-        type: "highlight",
-        page: pageNumber,
-        color: activeColor,
-        x,
-        y,
-        w: Math.min(1 - x, w),
-        h: Math.min(1 - y, h),
-      });
-    } else if (activeTool === "underline") {
-      const x1 = Math.min(dragOrigin.x, point.x);
-      const x2 = Math.max(x1 + 0.05, Math.max(dragOrigin.x, point.x));
-      onAddAnnotation({
-        type: "underline",
-        page: pageNumber,
-        color: activeColor,
-        x1,
-        y1: dragOrigin.y,
-        x2: Math.min(1, x2),
-        y2: dragOrigin.y,
-      });
-    } else if (activeTool === "text") {
-      const rawW = Math.abs(point.x - dragOrigin.x);
-      const rawH = Math.abs(point.y - dragOrigin.y);
-      const w = Math.min(1, Math.max(0.28, rawW));
-      const h = Math.min(1, Math.max(0.14, rawH));
-      const x = Math.min(Math.min(dragOrigin.x, point.x), 1 - w);
-      const y = Math.min(Math.min(dragOrigin.y, point.y), 1 - h);
-      setDraftText("");
-      setLinkLectureTime(false);
-      setDraftTextBox({ x, y, w, h });
-    }
-    setDragOrigin(null);
-    setDragCurrent(null);
-  };
-
-  const handleSaveTextBox = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!draftTextBox || !draftText.trim()) return;
-    onAddAnnotation({
-      type: "text",
-      page: pageNumber,
-      color: activeColor,
-      ...draftTextBox,
-      fontSize: 11,
-      text: draftText.trim(),
-      lessonNumber: linkLectureTime ? currentLessonNumber : undefined,
-      lessonTitle: linkLectureTime ? currentLessonTitle : undefined,
-      lectureSeconds: linkLectureTime && playerReady ? liveSeconds : undefined,
-      lectureTimestampFormatted:
-        linkLectureTime && playerReady ? formatTimestamp(liveSeconds) : undefined,
-    });
-    setDraftTextBox(null);
-    setDraftText("");
-    setSelectedTextId(null);
-  };
-
-  const previewHighlight =
-    dragOrigin && dragCurrent && activeTool === "highlight"
-      ? {
-          x: Math.min(dragOrigin.x, dragCurrent.x),
-          y: Math.min(dragOrigin.y, dragCurrent.y),
-          w: Math.max(0.03, Math.abs(dragCurrent.x - dragOrigin.x)),
-          h: Math.max(0.02, Math.abs(dragCurrent.y - dragOrigin.y)),
-        }
-      : null;
-  const previewUnderline =
-    dragOrigin && dragCurrent && activeTool === "underline"
-      ? {
-          x1: Math.min(dragOrigin.x, dragCurrent.x),
-          x2: Math.max(
-            Math.min(dragOrigin.x, dragCurrent.x) + 0.03,
-            Math.max(dragOrigin.x, dragCurrent.x),
-          ),
-          y: dragOrigin.y,
-        }
-      : null;
-  const previewTextBox =
-    dragOrigin && dragCurrent && activeTool === "text"
-      ? {
-          x: Math.min(dragOrigin.x, dragCurrent.x),
-          y: Math.min(dragOrigin.y, dragCurrent.y),
-          w: Math.abs(dragCurrent.x - dragOrigin.x),
-          h: Math.abs(dragCurrent.y - dragOrigin.y),
-        }
-      : null;
-
-  const highlights = annotations.filter((item) => item.type === "highlight");
-  const underlines = annotations.filter((item) => item.type === "underline");
-
-  const startMove = (event: React.PointerEvent<HTMLDivElement>, item: PDFTextAnnotation) => {
-    if (activeTool !== "select" || editingTextId === item.id || (event.target as HTMLElement).closest("[data-annot-control]")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer capture fallback */ }
-    setSelectedTextId(item.id);
-    setMoveStart({ id: item.id, clientX: event.clientX, clientY: event.clientY, x: item.x, y: item.y, w: item.w, h: item.h });
-    setMovePreview({ id: item.id, x: item.x, y: item.y });
-  };
-
-  const startResize = (event: React.PointerEvent<HTMLButtonElement>, item: PDFTextAnnotation) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const page = overlayRef.current?.getBoundingClientRect();
-    if (!page || page.width <= 0 || page.height <= 0) return;
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture is not required for the mouse fallback.
-    }
-    setSelectedTextId(item.id);
-    setResizeStart({
-      id: item.id,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      width: item.w,
-      height: item.h,
-      maxWidth: Math.max(0.12, 1 - item.x),
-      maxHeight: Math.max(0.06, 1 - item.y),
-    });
-    setResizePreview({ id: item.id, w: item.w, h: item.h });
-  };
-
-  return (
-    <div
-      data-page={pageNumber}
-      data-darkreader-ignore
-      ref={(element) => {
-        wrapperRef.current = element;
-        registerPageElement(pageNumber, element);
-      }}
-      style={{ width: `${cssWidth}px`, height: `${cssHeight}px` }}
-      className="pdf-page-shell relative mx-auto bg-white shadow-lg flex-shrink-0 select-none"
-    >
-      <canvas
-        ref={canvasRef}
-        style={{
-          width: `${cssWidth}px`,
-          height: `${cssHeight}px`,
-          display: "block",
-          backgroundColor: "#ffffff",
-          colorScheme: "light",
-          filter: "none",
-          mixBlendMode: "normal",
-          forcedColorAdjust: "none",
-        }}
-        data-darkreader-inline-bgcolor="#ffffff"
-        data-darkreader-ignore
-      />
-
-      <div
-        ref={overlayRef}
-        data-testid={`pdf-page-overlay-${pageNumber}`}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={() => {
-          setDragOrigin(null);
-          setDragCurrent(null);
-          setResizeStart(null);
-          setResizePreview(null);
-          setMoveStart(null);
-          setMovePreview(null);
-        }}
-        style={{ touchAction: activeTool === "select" ? "auto" : "none" }}
-        className={`absolute inset-0 ${
-          "pointer-events-auto"
-        } ${activeTool === "select" ? "cursor-default" : "cursor-crosshair"}`}
-      >
-        {highlights.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              left: `${item.x * 100}%`,
-              top: `${item.y * 100}%`,
-              width: `${item.w * 100}%`,
-              height: `${item.h * 100}%`,
-              backgroundColor: item.color,
-              opacity: 0.42,
-              mixBlendMode: "multiply",
-            }}
-            className="absolute pointer-events-none"
-          />
-        ))}
-
-        {(underlines.length > 0 || previewUnderline) && (
-          <svg className="absolute inset-0 w-full h-full pointer-events-none">
-            {underlines.map((line) => (
-              <line
-                key={line.id}
-                x1={`${line.x1 * 100}%`}
-                y1={`${line.y1 * 100}%`}
-                x2={`${line.x2 * 100}%`}
-                y2={`${line.y2 * 100}%`}
-                stroke={line.color}
-                strokeWidth={2.5}
-                strokeLinecap="round"
-              />
-            ))}
-            {previewUnderline && (
-              <line
-                x1={`${previewUnderline.x1 * 100}%`}
-                y1={`${previewUnderline.y * 100}%`}
-                x2={`${previewUnderline.x2 * 100}%`}
-                y2={`${previewUnderline.y * 100}%`}
-                stroke={activeColor}
-                strokeWidth={2.5}
-                strokeDasharray="4 2"
-              />
-            )}
-          </svg>
-        )}
-
-        {previewHighlight && (
-          <div
-            style={{
-              left: `${previewHighlight.x * 100}%`,
-              top: `${previewHighlight.y * 100}%`,
-              width: `${previewHighlight.w * 100}%`,
-              height: `${previewHighlight.h * 100}%`,
-              backgroundColor: activeColor,
-              opacity: 0.42,
-            }}
-            className="absolute pointer-events-none border border-[#0D0D0D]/40"
-          />
-        )}
-
-        {previewTextBox && (
-          <div
-            style={{
-              left: `${previewTextBox.x * 100}%`,
-              top: `${previewTextBox.y * 100}%`,
-              width: `${previewTextBox.w * 100}%`,
-              height: `${previewTextBox.h * 100}%`,
-              border: `1px dashed ${activeColor}`,
-              background: "rgba(239,229,210,0.45)",
-            }}
-            className="absolute pointer-events-none"
-          />
-        )}
-
-        {textBoxes.map((item) => {
-          const selected = selectedTextId === item.id;
-          const editing = editingTextId === item.id;
-          const preview = resizePreview?.id === item.id ? resizePreview : null;
-          const moved = movePreview?.id === item.id ? movePreview : null;
-          return (
-            <div
-              key={item.id}
-              data-annot-ui
-              onPointerDown={(event) => startMove(event, item)}
-              onClick={() => setSelectedTextId(item.id)}
-              style={{
-                left: `${(moved?.x ?? item.x) * 100}%`,
-                top: `${(moved?.y ?? item.y) * 100}%`,
-                width: `${(preview?.w ?? item.w) * 100}%`,
-                height: `${(preview?.h ?? item.h) * 100}%`,
-                border: `1.5px solid ${selected ? "#710912" : item.color}`,
-                background: "rgba(239,229,210,0.96)",
-                color: "#19130F",
-                fontSize: `${(item.fontSize ?? 11) * zoom}px`,
-              }}
-              className={`absolute z-10 flex flex-col overflow-hidden shadow-sm pointer-events-auto ${activeTool === "select" ? "cursor-move" : ""} ${
-                selected ? "ring-1 ring-[#C28D39]" : ""
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1 px-1.5 py-0.5 border-b border-[#362822]/35 flex-shrink-0">
-                <span className="text-[8px] font-body text-[#710912] uppercase tracking-[0.08em] truncate">
-                  {item.lectureSeconds !== undefined
-                    ? `L${item.lessonNumber ?? currentLessonNumber} · ${item.lectureTimestampFormatted ?? formatTimestamp(item.lectureSeconds)}`
-                    : "Study note"}
-                </span>
-                <div className="flex items-center gap-1" data-annot-ui data-annot-control>
-                  {item.lectureSeconds !== undefined && (
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onJumpToLectureTimestamp(item.lessonNumber, item.lectureSeconds!);
-                      }}
-                      className="text-[#710912] text-[9px] font-body cursor-pointer"
-                      title="Jump to linked lecture timestamp"
-                    >
-                      <Clock size={10} />
-                    </button>
-                  )}
-                  {selected && (
-                    <>
-                      <div className="inline-flex items-center gap-0.5" data-annot-ui data-annot-control>
-                        <button type="button" onClick={(event) => { event.stopPropagation(); onUpdateText(item.id, { fontSize: Math.max(7, (item.fontSize ?? 11) - 1) }); }} className="px-1 text-[10px] text-[#362822] hover:text-[#710912] cursor-pointer" aria-label="Decrease text size" title="Decrease text size">A−</button>
-                        <span className="text-[8px] text-[#362822] tabular-nums">{item.fontSize ?? 11}px</span>
-                        <button type="button" onClick={(event) => { event.stopPropagation(); onUpdateText(item.id, { fontSize: Math.min(36, (item.fontSize ?? 11) + 1) }); }} className="px-1 text-[10px] text-[#362822] hover:text-[#710912] cursor-pointer" aria-label="Increase text size" title="Increase text size">A+</button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setEditingTextId(editing ? null : item.id);
-                          setEditText(item.text);
-                        }}
-                        className="text-[#362822] hover:text-[#710912] cursor-pointer"
-                        aria-label="Edit text box"
-                        title="Edit text"
-                      >
-                        <Pencil size={10} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onDeleteAnnotation(item.id);
-                          setSelectedTextId(null);
-                        }}
-                        className="text-[#362822] hover:text-[#710912] cursor-pointer"
-                        aria-label="Delete text box"
-                        title="Delete text"
-                      >
-                        <Trash2 size={10} />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {editing ? (
-                <div className="flex-1 min-h-0 flex flex-col p-1">
-                  <textarea
-                    data-annot-ui
-                    data-annot-control
-                    value={editText}
-                    onChange={(event) => setEditText(event.target.value)}
-                    style={{ fontSize: `${(item.fontSize ?? 11) * zoom}px` }}
-                    className={`w-full flex-1 min-h-0 resize-none bg-transparent text-[#19130F] text-[11px] leading-snug outline-none ${/[\u0600-\u06FF]/.test(editText) ? "font-arabic" : "font-body"}`}
-                    aria-label="Edit text box content"
-                  />
-                  <div className="flex justify-end gap-1 pt-1">
-                    <button type="button" onClick={() => setEditingTextId(null)} className="px-1.5 py-0.5 text-[9px] text-[#362822] cursor-pointer">Cancel</button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editText.trim()) onUpdateText(item.id, { text: editText.trim() });
-                        setEditingTextId(null);
-                      }}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#710912] text-[#EFE5D2] text-[9px] cursor-pointer"
-                    >
-                      <Check size={9} /> Save
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p
-                  className={`flex-1 min-h-0 px-1.5 py-1 text-[inherit] leading-snug whitespace-pre-wrap break-words overflow-hidden ${/[\u0600-\u06FF]/.test(item.text) ? "font-arabic" : "font-body"}`}
-                  dir={/[\u0600-\u06FF]/.test(item.text) ? "rtl" : "auto"}
-                >
-                  {item.text}
-                </p>
-              )}
-
-              {selected && (
-                <button
-                  type="button"
-                  data-annot-ui
-                  data-annot-control
-                  onPointerDown={(event) => startResize(event, item)}
-                  className="absolute right-0 bottom-0 w-3.5 h-3.5 border-l border-t border-[#710912] bg-[#C28D39] cursor-nwse-resize"
-                  aria-label="Resize text box"
-                  title="Drag to resize"
-                />
-              )}
-            </div>
-          );
-        })}
-
-        {draftTextBox && (
-          <form
-            data-annot-ui
-            onSubmit={handleSaveTextBox}
-            style={{
-              left: `${draftTextBox.x * 100}%`,
-              top: `${draftTextBox.y * 100}%`,
-              width: `${Math.max(132, draftTextBox.w * cssWidth)}px`,
-              height: `${Math.max(112, draftTextBox.h * cssHeight)}px`,
-              maxWidth: `${Math.max(140, (1 - draftTextBox.x) * cssWidth)}px`,
-            }}
-            className="absolute z-20 flex flex-col bg-[#EFE5D2] border-2 border-[#C28D39] p-1.5 shadow-xl text-xs pointer-events-auto"
-          >
-            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#362822]/35 flex-shrink-0">
-              <span className="font-body text-[9px] uppercase tracking-[0.1em] text-[#710912]">Text box · p. {pageNumber}</span>
-              <button type="button" onClick={() => setDraftTextBox(null)} className="text-[#362822] cursor-pointer" aria-label="Cancel text box">
-                <X size={11} />
-              </button>
-            </div>
-            <textarea
-              autoFocus
-              value={draftText}
-              onChange={(event) => setDraftText(event.target.value)}
-              placeholder="Write on the page..."
-              dir={/[\u0600-\u06FF]/.test(draftText) ? "rtl" : "auto"}
-              style={{ fontSize: `${11 * zoom}px` }}
-              className={`w-full flex-1 min-h-0 resize-none bg-transparent text-[#19130F] placeholder-[#362822]/60 text-[11px] leading-snug outline-none py-1 ${/[\u0600-\u06FF]/.test(draftText) ? "font-arabic" : "font-body"}`}
-            />
-            {playerReady && (
-              <label className="inline-flex items-center gap-1.5 text-[9px] font-body text-[#362822] cursor-pointer flex-shrink-0">
-                <input type="checkbox" checked={linkLectureTime} onChange={(event) => setLinkLectureTime(event.target.checked)} className="accent-[#710912]" />
-                <Clock size={10} className="text-[#710912]" />
-                <span>Link L{currentLessonNumber} · {formatTimestamp(liveSeconds)}</span>
-              </label>
-            )}
-            <div className="flex justify-end gap-1 pt-1 flex-shrink-0">
-              <button type="button" onClick={() => setDraftTextBox(null)} className="px-1.5 py-0.5 border border-[#362822]/45 text-[9px] text-[#362822] cursor-pointer">Cancel</button>
-              <button type="submit" disabled={!draftText.trim()} className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#710912] border border-[#710912] text-[#EFE5D2] text-[9px] disabled:opacity-40 cursor-pointer">
-                <Check size={9} /> Save text
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
-  );
+ return <div data-page={pageNumber} data-darkreader-ignore ref={element=>{wrapperRef.current=element;registerPageElement(pageNumber,element)}} style={{width:cssWidth+"px",height:cssHeight+"px"}} className="pdf-page-shell relative mx-auto bg-white shadow-lg flex-shrink-0 select-none">
+  <canvas ref={canvasRef} style={{width:cssWidth+"px",height:cssHeight+"px",display:"block",backgroundColor:"#fff",colorScheme:"light",filter:"none",mixBlendMode:"normal",forcedColorAdjust:"none"}} data-darkreader-ignore/>
+  <div ref={overlayRef} data-testid={"pdf-page-overlay-"+pageNumber} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={()=>{setDragOrigin(null);setDragCurrent(null);setResizeStart(null);setResizePreview(null);setMoveStart(null);setMovePreview(null)}} style={{touchAction:activeTool==="select"?"auto":"none"}} className={"absolute inset-0 "+(activeTool==="select"?"cursor-default":"cursor-crosshair")}>
+   {bookmarked&&<div data-annot-ui title="Bookmarked revision page" style={{position:"absolute",right:0,top:0,width:0,height:0,borderTop:"30px solid #710912",borderLeft:"30px solid transparent",filter:"drop-shadow(0 1px 1px #0005)"}}/>}
+   {annotations.filter(a=>a.type==="highlight").map(item=>item.type==="highlight"?<div key={item.id} style={{left:item.x*100+"%",top:item.y*100+"%",width:item.w*100+"%",height:item.h*100+"%",backgroundColor:item.color,opacity:.42,mixBlendMode:"multiply",position:"absolute",pointerEvents:"none"}}/>:null)}
+   {(annotations.some(a=>a.type==="underline")||previewUnderline)&&<svg className="absolute inset-0 w-full h-full pointer-events-none">{annotations.filter(a=>a.type==="underline").map(item=>item.type==="underline"?<line key={item.id} x1={item.x1*100+"%"} y1={item.y1*100+"%"} x2={item.x2*100+"%"} y2={item.y2*100+"%"} stroke={item.color} strokeWidth={2.5} strokeLinecap="round"/>:null)}{previewUnderline&&<line x1={previewUnderline.x1*100+"%"} y1={previewUnderline.y*100+"%"} x2={previewUnderline.x2*100+"%"} y2={previewUnderline.y*100+"%"} stroke={activeColor} strokeWidth={2.5} strokeDasharray="4 2"/>}</svg>}
+   {previewHighlight&&<div style={{left:previewHighlight.x*100+"%",top:previewHighlight.y*100+"%",width:previewHighlight.w*100+"%",height:previewHighlight.h*100+"%",backgroundColor:activeColor,opacity:.42,position:"absolute",pointerEvents:"none"}}/>}
+   {previewTextBox&&<div style={{left:previewTextBox.x*100+"%",top:previewTextBox.y*100+"%",width:previewTextBox.w*100+"%",height:previewTextBox.h*100+"%",border:"1px dashed "+activeColor,position:"absolute",pointerEvents:"none"}}/>}
+   {symbols.map(item=>item.type==="symbol"?<div key={item.id} data-annot-ui onClick={event=>{event.stopPropagation();setSelectedSymbolId(item.id);setSelectedTextId(null)}} style={{position:"absolute",left:item.x*100+"%",top:item.y*100+"%",transform:"translate(-50%,-50%)",color:item.color,fontSize: item.symbol==="square"?25:22,fontWeight:800,lineHeight:1,cursor:"pointer",textShadow:"0 1px 1px #fff",padding:1}} title={item.symbol==="tick"?"Must-read / highest-priority revision":item.symbol==="square"?"Very important passage":item.symbol==="arrow"?"Read and revise this passage":(item.stars||1)+"-star importance"}>{item.symbol==="tick"?"✓":item.symbol==="square"?"□":item.symbol==="arrow"?"➜":"★".repeat(item.stars||1)}{selectedSymbolId===item.id&&<button data-annot-control onClick={event=>{event.stopPropagation();onDeleteAnnotation(item.id);setSelectedSymbolId(null)}} title="Delete mark" style={{position:"absolute",left:"100%",top:"-8px",background:"#710912",color:"#fff",border:0,borderRadius:9,fontSize:10,width:18,height:18,cursor:"pointer"}}><X size={10}/></button>}</div>:null)}
+   {textBoxes.map(item=>{
+    const selected=selectedTextId===item.id,editing=editingTextId===item.id;
+    const preview=resizePreview?.id===item.id?resizePreview.rect:null,moved=movePreview?.id===item.id?movePreview.rect:null;
+    const rect=moved??preview??{x:item.x,y:item.y,w:item.w,h:item.h};
+    const fontFamily=item.fontFamily==="arabic"?FONT_STACKS.arabic:item.fontFamily==="serif"?FONT_STACKS.serif:item.fontFamily==="sans"?FONT_STACKS.sans:(isArabic(item.text)?FONT_STACKS.arabic:FONT_STACKS.auto);
+    return <div key={item.id} data-annot-ui onPointerDown={event=>startMove(event,item)} onClick={event=>{event.stopPropagation();setSelectedTextId(item.id);setSelectedSymbolId(null)}} onDoubleClick={event=>{event.stopPropagation();setEditingTextId(item.id);setEditText(item.text)}} style={{position:"absolute",left:rect.x*100+"%",top:rect.y*100+"%",width:rect.w*100+"%",height:rect.h*100+"%",outline:selected?"1px dashed #c28d39":"none",outlineOffset:0,backgroundColor:alphaColor(item.backgroundColor||"#fff0c8",item.backgroundOpacity??0),color:item.textColor||"#171310",fontSize:(item.fontSize||14)*zoom+"px",fontFamily,fontWeight:item.bold?"700":"400",fontStyle:item.italic?"italic":"normal",textDecoration:item.underline?"underline":"none",textAlign:item.textAlign||"left",padding:(item.padding??0)*zoom+"px",lineHeight:1.28,whiteSpace:"pre-wrap",overflow:"visible",overflowWrap:"anywhere",cursor:selected?"move":"text",userSelect:editing?"text":"none"}}>
+     {selected&&!editing&&<div data-annot-ui data-annot-control style={{position:"absolute",left:0,bottom:"100%",display:"flex",alignItems:"center",gap:3,padding:"3px 4px",background:"#171310",border:"1px solid #c28d39",zIndex:40,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0005"}} onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}>
+      <button type="button" title="Make text bold" onClick={()=>onUpdateText(item.id,{bold:!item.bold})} style={{background:item.bold?"#710912":"transparent",color:"#f0e5d2",border:"0",padding:"2px 5px",fontWeight:900,cursor:"pointer"}}>B</button>
+      <button type="button" title="Italic" onClick={()=>onUpdateText(item.id,{italic:!item.italic})} style={{background:item.italic?"#710912":"transparent",color:"#f0e5d2",border:"0",padding:"2px 5px",fontStyle:"italic",cursor:"pointer"}}>I</button>
+      <button type="button" title="Underline" onClick={()=>onUpdateText(item.id,{underline:!item.underline})} style={{background:item.underline?"#710912":"transparent",color:"#f0e5d2",border:"0",padding:"2px 5px",textDecoration:"underline",cursor:"pointer"}}>U</button>
+      <button type="button" title="Decrease font size" onClick={()=>onUpdateText(item.id,{fontSize:Math.max(6,(item.fontSize||14)-1)})} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer"}}>A−</button>
+      <input title="Text size" aria-label="Text size" type="number" min="6" max="96" value={item.fontSize||14} onChange={event=>onUpdateText(item.id,{fontSize:clamp(Number(event.target.value)||6,6,96)})} style={{width:35,padding:2,border:0,background:"#332821",color:"#fff",fontSize:10}}/>
+      <button type="button" title="Increase font size" onClick={()=>onUpdateText(item.id,{fontSize:Math.min(96,(item.fontSize||14)+1)})} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer"}}>A+</button>
+      <input type="color" aria-label="Text color" title="Text color" value={item.textColor||"#171310"} onChange={event=>onUpdateText(item.id,{textColor:event.target.value})} style={{width:22,height:20,padding:0,border:0,background:"transparent",cursor:"pointer"}}/>
+      <select aria-label="Font family" title="Font family" value={item.fontFamily||"auto"} onChange={event=>onUpdateText(item.id,{fontFamily:event.target.value as PDFTextAnnotation["fontFamily"]})} style={{width:70,padding:2,fontSize:9,background:"#332821",color:"#fff",border:0}}><option value="auto">Auto</option><option value="sans">Sans</option><option value="serif">Serif</option><option value="arabic">Arabic</option></select>
+      <button type="button" title="Toggle subtle background" onClick={()=>onUpdateText(item.id,{backgroundOpacity:(item.backgroundOpacity??0)>.1?0:.18})} style={{color:"#f0e5d2",background:(item.backgroundOpacity??0)>.1?"#710912":"transparent",border:0,padding:"2px 4px",cursor:"pointer"}}>BG</button>
+      <select aria-label="Text alignment" title="Text alignment" value={item.textAlign||"left"} onChange={event=>onUpdateText(item.id,{textAlign:event.target.value as PDFTextAnnotation["textAlign"]})} style={{width:52,padding:2,fontSize:9,background:"#332821",color:"#fff",border:0}}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+      <button type="button" title="Edit text" onClick={()=>{setEditingTextId(item.id);setEditText(item.text)}} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer",fontSize:10}}>Edit</button>
+      <button type="button" title="Delete text box" onClick={()=>onDeleteAnnotation(item.id)} style={{color:"#e7a5a5",background:"transparent",border:0,cursor:"pointer"}}><Trash2 size={11}/></button>
+     </div>}
+     {item.referenceNumber&&<span data-annot-ui style={{position:"absolute",right:"100%",top:0,minWidth:18,height:18,borderRadius:12,display:"inline-grid",placeItems:"center",padding:"0 4px",background:item.color,color:"#fff",fontSize:10,fontWeight:700,marginRight:3}}>{item.referenceNumber}</span>}
+     {editing?<div data-annot-ui data-annot-control style={{display:"flex",flexDirection:"column",height:"100%",background:"rgba(255,255,255,.9)",outline:"1px dashed #c28d39",padding:3}}><textarea autoFocus value={editText} onChange={event=>setEditText(event.target.value)} dir={isArabic(editText)?"rtl":"auto"} style={{width:"100%",height:"100%",minHeight:20,resize:"none",border:0,outline:0,background:"transparent",color:item.textColor||"#171310",fontSize:(item.fontSize||14)*zoom+"px",fontFamily, fontWeight:item.bold?"700":"400",fontStyle:item.italic?"italic":"normal"}} aria-label="Edit text object"/><div style={{display:"flex",justifyContent:"flex-end",gap:5}}><button type="button" onClick={()=>setEditingTextId(null)} style={{border:0,background:"transparent",fontSize:10,cursor:"pointer"}}>Cancel</button><button type="button" onClick={()=>{onUpdateText(item.id,{text:editText});setEditingTextId(null)}} style={{border:0,background:"#710912",color:"#fff",fontSize:10,padding:"2px 5px",cursor:"pointer"}}><Check size={10}/> Save</button></div></div>:<span dir={isArabic(item.text)?"rtl":"auto"}>{item.text}</span>}
+     {selected&&!editing&&resizeHandles.map(handle=><button key={handle.edge} type="button" data-annot-ui data-annot-control title="Resize text object" onPointerDown={event=>startResize(event,item,handle.edge)} style={handle.style}/>)}
+    </div>;
+   })}
+   {draftTextBox&&<form data-annot-ui onSubmit={saveTextBox} style={{position:"absolute",left:draftTextBox.x*100+"%",top:draftTextBox.y*100+"%",width:Math.max(90,draftTextBox.w*cssWidth)+"px",height:Math.max(54,draftTextBox.h*cssHeight)+"px",maxWidth:Math.max(90,(1-draftTextBox.x)*cssWidth)+"px",display:"flex",flexDirection:"column",padding:4,background:"rgba(255,255,255,.94)",outline:"1px dashed #c28d39",zIndex:50,boxShadow:"0 2px 10px #0004"}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:9,color:"#710912"}}><strong>PAGE NOTE · {pageNumber}</strong><button type="button" onClick={()=>setDraftTextBox(null)} style={{border:0,background:"transparent",cursor:"pointer"}}><X size={11}/></button></div>
+    <textarea autoFocus value={draftText} onChange={event=>setDraftText(event.target.value)} placeholder="Write a note on this page…" dir={/[\u0600-\u06FF]/.test(draftText)?"rtl":"auto"} style={{flex:1,minHeight:0,width:"100%",border:0,outline:0,resize:"none",background:"transparent",color:"#171310",fontSize:14,padding:2}}/>
+    <div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}><input aria-label="Margin reference number" value={draftReference} onChange={event=>setDraftReference(event.target.value)} placeholder="Ref #" style={{width:54,padding:2,border:"1px solid #d6c4a4",fontSize:9}}/>{playerReady&&<label style={{fontSize:9,color:"#362822"}}><input type="checkbox" checked={linkLectureTime} onChange={event=>setLinkLectureTime(event.target.checked)}/> Link lecture timestamp {formatTimestamp(liveSeconds)}</label>}<button type="submit" disabled={!draftText.trim()} style={{marginLeft:"auto",background:"#710912",color:"#fff",border:0,padding:"3px 8px",fontSize:10,cursor:"pointer"}}>Save</button></div>
+   </form>}
+  </div>
+ </div>;
 }
