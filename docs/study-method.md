@@ -16,6 +16,8 @@ Open **Index & key** and add a key for each explanation, teacher, or other sourc
 
 Every new mark records its source key and colour. Text notes display the source code beside the note; highlights, underlines, brackets, and revision marks use the selected source colour. The annotation list also displays the source code. This lets one PDF accumulate several explanations without confusing who said what.
 
+Use codes that remain unambiguous years later. Each book can also use a marking legend. The same glyph does not have one universal meaning: in the Book study & revision profile, □ means very important; in the Memorisation-focused profile, □ means memorise the exact wording. Every new symbol stores a snapshot of its profile and meaning, so changing the active legend does not silently reinterpret marks already on the page.
+
 Use codes that remain unambiguous years later. For example:
 
 | Code | Source |
@@ -82,7 +84,35 @@ Open **Revise** to switch between these navigation passes:
 
 The page chips jump directly to those pages. Use the mark hierarchy within each page: ticks first, then squares/arrows/stars, then the precise underlined or bracketed portions. The full PDF is always available for the deepest revision.
 
-## 8. Preserve the book and the work
+## 8. Cross-reference the whole workspace
+
+References should connect the notebook and the book rather than leave ideas isolated.
+
+- `[[Note title]]` links one note to another by title.
+- `@{Note title}` is an explicit mention/reference to another note. It also creates a graph relationship and a backlink.
+- `#topic` references a topic/tag. Use the same tag on related notes to connect them in the knowledge graph.
+- A PDF annotation can also be explicitly linked to a note using the link control in the annotation list. The graph then connects that note to the PDF source.
+
+Use the exact note title inside `[[...]]` or `@{...}`. These references are textual and local; they do not call an external service.
+
+## 9. Keyboard shortcuts
+
+When the PDF reader is active and focus is not inside a text field or editor:
+
+| Shortcut | Tool |
+| --- | --- |
+| Ctrl/Cmd + S | Select / move |
+| Ctrl/Cmd + T | Text |
+| Ctrl/Cmd + H | Highlight |
+| Ctrl/Cmd + U | Underline |
+| Ctrl/Cmd + B | Bracket |
+| Ctrl/Cmd + 1 / 2 / 3 / 4 | Tick / square / arrow / star |
+| Ctrl/Cmd + Z | Undo last annotation |
+| Escape | Select / move |
+
+Shortcuts are intentionally disabled while typing in an input, textarea, select, or contenteditable editor so they do not hijack normal writing commands.
+
+## 10. Preserve the book and the work
 
 - Annotation overlays and per-book study metadata are stored locally in the browser profile.
 - Workspace ZIP backups include PDF annotations, source keys, index entries, bookmarks, and locally uploaded PDF files.
