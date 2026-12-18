@@ -128,7 +128,10 @@ export default async function handler(req: Request, res: Response) {
       }));
     }
     if (!book.passages.length) throw new Error("The provider returned book metadata but no readable pages.");
-    if (!cached) bookCache.set(cacheKey, { book, cachedAt: Date.now() });
+    if (!cached) {
+      bookCache.set(cacheKey, { book, cachedAt: Date.now() });
+      if (bookCache.size > 4) bookCache.delete(bookCache.keys().next().value as string);
+    }
     const offset = Math.max(0, Number(body.offset) || 0);
     const limit = Math.min(250, Math.max(25, Number(body.limit) || 150));
     const passages = book.passages.slice(offset, offset + limit);
