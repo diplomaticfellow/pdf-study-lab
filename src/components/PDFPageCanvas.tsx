@@ -79,7 +79,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  };
  const handlePointerMove=(event:React.PointerEvent<HTMLDivElement>)=>{
   const rect=overlayRef.current?.getBoundingClientRect();
-  if(markMoveStart&&rect&&rect.width>0&&rect.height>0)return;\n  if(moveStart&&rect&&rect.width>0&&rect.height>0){
+  if(markMoveStart&&rect&&rect.width>0&&rect.height>0)return;
+  if(moveStart&&rect&&rect.width>0&&rect.height>0){
    setMovePreview({id:moveStart.id,rect:{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)}});return;
   }
   if(resizeStart&&rect&&rect.width>0&&rect.height>0){
