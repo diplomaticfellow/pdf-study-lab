@@ -230,3 +230,14 @@ body{font-size:var(--ui-text);line-height:var(--ui-line)}
 @media(max-width:460px){.app-ribbon{width:48px;min-width:48px}.app-ribbon button,.ribbon-action{width:38px;height:38px;min-height:38px}.study-sidebar{left:0;width:min(88vw,360px)}.study-toolbar .eyebrow{display:none}.study-toolbar strong{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toolbar-actions{gap:2px}.toolbar-actions button{padding:7px}.pdf-pane{padding:4px}}
 
 @media(min-width:721px) and (max-width:1120px){.split-panes{grid-template-columns:minmax(0,1fr)}.notebook-pane{border-top:1px solid #40362b}.split-panes:not(.single-pane){grid-template-rows:minmax(0,1fr) minmax(320px,.75fr)}}
+
+/* PDF reader controls use the same readable UI scale as the rest of the workspace. */
+.pdf-pane [class~="text-[9px]"],.pdf-pane [class~="text-[10px]"]{font-size:12px!important;line-height:1.4}
+.pdf-pane [class~="text-[11px]"],.pdf-pane .text-xs{font-size:13px!important;line-height:1.45}
+.pdf-pane button{min-height:32px}
+.pdf-pane [role="toolbar"] button{min-height:38px;padding:8px 11px}
+.pdf-pane [role="toolbar"] button svg{width:15px;height:15px}
+.pdf-pane [role="toolbar"] button strong{font-size:17px}
+.pdf-pane [role="toolbar"] select{min-height:34px;font-size:13px}
+.pdf-pane .pdf-numbered-pin{min-height:0;padding:0}
+@media(max-width:900px){.pdf-pane [role="toolbar"] button{padding:7px 9px}.pdf-pane [role="toolbar"] button span{font-size:12px}}
