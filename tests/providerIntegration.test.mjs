@@ -26,11 +26,14 @@ test("Shamela MCP passage results normalize while retaining printed page", () =>
 
 test("Turath book pages preserve volume, printed page and indexed headings", () => {
   const book = mapPages("turath", "147927", {
-    meta: { name: "كتاب التوحيد" },
+    meta: { name: "كتاب التوحيد", publisher: "دار التوحيد", edition: "الطبعة الأولى", year: "1440" },
     indexes: { headings: [{ page: 1, level: 1, title: "باب فضل التوحيد" }] },
     pages: [{ page: 1, vol: "1", text: "اعلم رحمك الله" }]
   }, { title: "", author: "", sourceUrl: "", science: "", edition: "", year: "" });
   assert.equal(book.title, "كتاب التوحيد");
+  assert.equal(book.publisher, "دار التوحيد");
+  assert.equal(book.edition, "الطبعة الأولى");
+  assert.equal(book.year, "1440");
   assert.equal(book.passages.length, 1);
   assert.match(book.passages[0].text, /Vol\. 1 · p\. 1/);
   assert.match(book.passages[0].text, /باب فضل التوحيد/);
