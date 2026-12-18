@@ -28,6 +28,9 @@ function App(){
  const [selectedAnchor,setSelectedAnchor]=useState<PassageAnchor|null>(null);
  const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
  const [search,setSearch]=useState("");
+ const [libraryQuery,setLibraryQuery]=useState("");
+ const [libraryLanguage,setLibraryLanguage]=useState("all");
+ const [librarySource,setLibrarySource]=useState("all");
  const [draftTitle,setDraftTitle]=useState("");
  const [draftText,setDraftText]=useState("");
  const [showImporter,setShowImporter]=useState(false);
@@ -48,6 +51,8 @@ function App(){
  useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){setData(value);setStorageReady(true)}});return()=>{cancelled=true}},[]);
  useEffect(()=>{if(storageReady)void saveWorkspace(data)},[data,storageReady]);
  const allBooks=data.books;
+ const filteredLibraryBooks=allBooks.filter(b=>(libraryLanguage==="all"||b.language===libraryLanguage)&&(librarySource==="all"||b.source===librarySource)&&(!libraryQuery||normalizeArabic([b.title,b.author,b.edition??"",b.publisher??""].join(" ")).includes(normalizeArabic(libraryQuery))));
+ const filteredLibraryFiles=files.filter(f=>!libraryQuery||normalizeArabic(f.name+" "+f.path).includes(normalizeArabic(libraryQuery)));
  const selectedBook=allBooks.find(b=>b.id===selectedSource);
  const selectedFile=files.find(f=>f.id===selectedSource);
  const activeNote=data.notes.find(n=>n.id===selectedNote);
@@ -85,7 +90,7 @@ function App(){
   </header>
   {mode==="library"&&<section className="library-page">
    <div className="page-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h1>Library</h1><p>Books, PDFs and source material in one place.</p></div><button className="primary-action" onClick={()=>setShowImporter(true)}><Plus size={15}/> Add a text</button></div>
-   <div className="library-grid">{allBooks.map(b=><button className="library-card" key={b.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen/><strong>{b.title}</strong><span>{b.author||"Unknown author"} · {b.passages.length} passages</span><small>{b.language.toUpperCase()} · {b.source}{b.edition?` · ${b.edition}`:""}</small></button>)}{files.map(f=><button className="library-card" key={f.id} onClick={()=>{setSelectedSource(f.id);setMode("study")}}><FileText/><strong>{f.name}</strong><span>{f.path}</span><small>PDF source</small></button>)}</div>
+   <div className="library-filters"><input value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)} placeholder="Search books and PDFs…"/><select value={libraryLanguage} onChange={e=>setLibraryLanguage(e.target.value)}><option value="all">All languages</option><option value="ar">Arabic</option><option value="en">English</option></select><select value={librarySource} onChange={e=>setLibrarySource(e.target.value)}><option value="all">All sources</option><option value="user-import">Personal imports</option><option value="shamela">Shamela</option><option value="turath">Turath</option></select></div><div className="library-grid">{filteredLibraryBooks.map(b=><button className="library-card" key={b.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen/><strong>{b.title}</strong><span>{b.author||"Unknown author"} · {b.passages.length} passages</span><small>{b.language.toUpperCase()} · {b.source}{b.edition?` · ${b.edition}`:""}</small></button>)}{filteredLibraryFiles.map(f=><button className="library-card" key={f.id} onClick={()=>{setSelectedSource(f.id);setMode("study")}}><FileText/><strong>{f.name}</strong><span>{f.path}</span><small>PDF source</small></button>)}</div>
    {!allBooks.length&&!files.length&&<p className="empty">Your library is empty. Import text or add PDFs to get started.</p>}
   </section>}
   {mode==="study"&&<section className="study-workspace">
