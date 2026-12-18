@@ -4,7 +4,7 @@ import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "./shamela-m
 import { search as searchTurath } from "turath-sdk";
 type Request = { method?: string; body?: unknown };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void; setHeader?: (name: string, value: string) => void };
-function normalizeTurath(value: unknown): ProviderSearchResult[] {
+export function normalizeTurath(value: unknown): ProviderSearchResult[] {
   return firstArray(value).map((item): ProviderSearchResult | null => {
     const row = asRecord(item);
     const rawMeta = row.meta;
@@ -20,7 +20,7 @@ function normalizeTurath(value: unknown): ProviderSearchResult[] {
       category: asText(row.category, meta.category, meta.cat_id, asRecord(row.category).name), edition: asText(row.edition, meta.details), year: asText(row.year) };
   }).filter((item): item is ProviderSearchResult => item !== null);
 }
-function normalizeShamela(value: unknown): ProviderSearchResult[] {
+export function normalizeShamela(value: unknown): ProviderSearchResult[] {
   const root = asRecord(unwrapMcpContent(value));
   const records = firstArray(root).length ? firstArray(root) : firstArray(asRecord(root.result));
   const candidates = records.length ? records : [root];
