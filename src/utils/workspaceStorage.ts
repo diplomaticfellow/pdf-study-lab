@@ -29,7 +29,7 @@ export async function loadWorkspace<T extends WorkspacePayload>():Promise<T>{
   const legacy=localStorage.getItem(LEGACY_KEY);
   if(legacy){const parsed=JSON.parse(legacy) as T;await saveWorkspace(parsed);return parsed}
  }catch(error){console.warn("Could not migrate the previous local workspace.",error)}
- return {books:[],notes:[]} as T;
+ return {books:[],notes:[]} as unknown as T;
 }
 export async function saveWorkspace<T extends WorkspacePayload>(value:T):Promise<void>{
  try{
