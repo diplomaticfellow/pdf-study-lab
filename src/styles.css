@@ -65,3 +65,8 @@ button,input,textarea,select{accent-color:var(--gold)}
 
 .graph-filter{display:flex;align-items:center;gap:9px;max-width:620px;margin:-8px 0 18px;padding:10px 12px;background:var(--surface);border:1px solid var(--espresso);color:var(--gold)}
 .graph-filter input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--parchment);font-size:11px}
+
+.note-title-row{display:flex;align-items:center;gap:8px}
+.note-title-row .note-title-input{flex:1;min-width:0}
+.delete-note{display:grid;place-items:center;width:32px;height:32px;border:1px solid transparent;background:transparent;color:var(--muted)}
+.delete-note:hover{border-color:var(--crimson);background:var(--crimson);color:var(--parchment)}
