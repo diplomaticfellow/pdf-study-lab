@@ -17,6 +17,7 @@ type JsonRecord=Record<string,unknown>;
 const asRecord=(value:unknown):JsonRecord=>value&&typeof value==="object"&&!Array.isArray(value)?value as JsonRecord:{};
 const asString=(value:unknown)=>typeof value==="string"||typeof value==="number"?String(value):"";
 const list=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
+const plainText=(value:string)=>value.includes("<")?new DOMParser().parseFromString(value,"text/html").body.textContent?.replace(/\\s+/g," ").trim()??value:value;
 export function parseBookJson(raw:string,filename:string):ParsedBookImport{
  const root=asRecord(JSON.parse(raw));
  const nested=asRecord(root.book);
@@ -34,7 +35,7 @@ export function parseBookJson(raw:string,filename:string):ParsedBookImport{
  if(directPassages.length){
   for(const item of directPassages){
    if(typeof item==="string"&&item.trim())pages.push(item.trim());
-   else{const record=asRecord(item);const text=asString(record.text)||asString(record.content);if(text.trim())pages.push(text.trim())}
+   else{const record=asRecord(item);const text=plainText(asString(record.text)||asString(record.content));if(text.trim())pages.push(text.trim())}
   }
  }else if(Array.isArray(book.parts)){
   for(const partValue of book.parts){
@@ -43,9 +44,9 @@ export function parseBookJson(raw:string,filename:string):ParsedBookImport{
    for(const pageValue of list(part.pages)){
     const page=asRecord(pageValue);
     const pageNumber=asString(page.page_number)||asString(page.page)||asString(page.page_id)||asString(page.id);
-    const body=asString(page.body)||asString(page.content)||asString(page.text);
-    const footnote=asString(page.footnote);
-    const heading=asString(page.title)||tocByPage.get(pageNumber)||"";
+    const body=plainText(asString(page.body)||asString(page.content)||asString(page.text));
+    const footnote=plainText(asString(page.footnote));
+    const heading=plainText(asString(page.title)||tocByPage.get(pageNumber)||"");
     const label=[partLabel?"Vol. "+partLabel:"",pageNumber?"p. "+pageNumber:""].filter(Boolean).join(" · ");
     const chunks=[label?"["+label+"]":"",heading,body,footnote?"Footnotes:\n"+footnote:""].filter(Boolean);
     if(chunks.length)pages.push(chunks.join("\n"));
@@ -55,14 +56,14 @@ export function parseBookJson(raw:string,filename:string):ParsedBookImport{
   for(const pageValue of book.pages){
    const page=asRecord(pageValue);
    const pageNumber=asString(page.page_number)||asString(page.page)||asString(page.number)||asString(page.id);
-   const body=asString(page.content)||asString(page.body)||asString(page.text);
-   const heading=asString(page.title)||asString(page.heading);
+   const body=plainText(asString(page.content)||asString(page.body)||asString(page.text));
+   const heading=plainText(asString(page.title)||asString(page.heading));
    const label=pageNumber?"[p. "+pageNumber+"]":"";
    const chunks=[label,heading,body].filter(Boolean);
    if(chunks.length)pages.push(chunks.join("\n"));
   }
  }else{
-  const body=asString(book.content)||asString(book.text);
+  const body=plainText(asString(book.content)||asString(book.text));
   if(body.trim())pages.push(body.trim());
  }
  if(!pages.length)throw new Error("The JSON file has no supported passages, pages, or book text.");
