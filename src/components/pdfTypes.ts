@@ -34,6 +34,7 @@ export const DEFAULT_MARKING_PROFILES:PDFMarkingProfile[]=[
  {id:"memorisation",name:"Memorisation-focused",description:"Square = memorise the exact text (āyah, ḥadīth, poetry, or wording).",meanings:{square:{action:"memorise",label:"Memorise exact wording"},arrow:{action:"read-whole-passage",label:"Read the whole passage"},star:{importance:1,label:"Graded importance"},tick:{importance:4,action:"must-revise",label:"Highest revision priority"}}}
 ];
 export interface PDFSymbolAnnotation extends PDFAnnotationMeta { type:"symbol"; x:number; y:number; symbol:PDFRevisionSymbol; stars?:1|2|3; }
+export interface PDFPinAnnotation extends PDFAnnotationMeta { type:"pin"; x:number; y:number; number?:number; noteId?:string; }
 export interface PDFTextAnnotation extends PDFAnnotationMeta {
  type:"text";
  x:number;
@@ -53,12 +54,12 @@ export interface PDFTextAnnotation extends PDFAnnotationMeta {
  referenceNumber?:string;
  text:string;
 }
-export type PDFAnnotation=PDFHighlightAnnotation|PDFUnderlineAnnotation|PDFBracketAnnotation|PDFSymbolAnnotation|PDFTextAnnotation;
+export type PDFAnnotation=PDFHighlightAnnotation|PDFUnderlineAnnotation|PDFBracketAnnotation|PDFSymbolAnnotation|PDFPinAnnotation|PDFTextAnnotation;
 type WithoutAnnotationMetadata<T> = T extends PDFAnnotationMeta ? Omit<T,"id"|"createdAt"|"updatedAt"> : never;
 export type NewPDFAnnotationInput = WithoutAnnotationMetadata<PDFAnnotation>;
 export interface PDFSourceKey { id:string; code:string; label:string; color:string; }
 export interface PDFIndexEntry { id:string; topic:string; page:number; sourceKeyId?:string; }
-export interface PDFStudyMetadata { sourceKeys:PDFSourceKey[]; indexEntries:PDFIndexEntry[]; bookmarks:number[]; markingProfiles?:PDFMarkingProfile[]; activeMarkingProfileId?:string; }
+export interface PDFStudyMetadata { sourceKeys:PDFSourceKey[]; indexEntries:PDFIndexEntry[]; bookmarks:number[]; markingProfiles?:PDFMarkingProfile[]; activeMarkingProfileId?:string; nextPinNumber?:number; }
 export const EMPTY_PDF_STUDY_METADATA:PDFStudyMetadata={sourceKeys:[],indexEntries:[],bookmarks:[]};
 export function formatTimestamp(seconds:number):string {
  const value=Math.max(0,Math.floor(seconds));
