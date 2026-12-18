@@ -65,3 +65,24 @@ export function stablePassageId(provider: ProviderName, bookId: string, index: n
   return `${provider}:${bookId}:passage:${index + 1}`;
 }
 
+
+const rateBuckets = new Map<string, { resetAt: number; count: number }>();
+export function allowRequest(key: string, maximum: number, windowMs: number): boolean {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    rateBuckets.set(key, { resetAt: now + windowMs, count: 1 });
+    if (rateBuckets.size > 2000) {
+      for (const [entry, value] of rateBuckets) if (value.resetAt <= now) rateBuckets.delete(entry);
+    }
+    return true;
+  }
+  if (bucket.count >= maximum) return false;
+  bucket.count += 1;
+  return true;
+}
+export function clientKey(headers?: Record<string, string | string[] | undefined>): string {
+  const forwarded = headers?.["x-forwarded-for"];
+  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0];
+  return String(first || headers?.["x-real-ip"] || "local").trim().slice(0, 80);
+}
