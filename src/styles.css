@@ -85,3 +85,8 @@ button,input,textarea,select{accent-color:var(--gold)}
 
 .export-note{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--espresso);background:var(--surface);color:var(--gold)}
 .export-note:hover{border-color:var(--gold);background:var(--espresso);color:var(--parchment)}
+
+.graph-source-node{cursor:pointer;fill:var(--espresso)}
+.graph-source-node rect{stroke:var(--gold);stroke-width:1.5}
+.graph-source-node text{fill:var(--parchment);font:11px Arial}
+.graph-source-node:hover rect{fill:var(--crimson)}
