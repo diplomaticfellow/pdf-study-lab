@@ -1,4 +1,4 @@
-import { configure, getBook } from "shamela";
+
 import { join } from "node:path";
 import { convertContentToMarkdown } from "shamela/content";
 import { getBookFile, getBookInfo } from "turath-sdk";
@@ -46,13 +46,14 @@ function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: Re
 async function fetchShamelaBook(id: string, body: Record<string, unknown>): Promise<ProviderBook> {
   const apiKey = process.env.SHAMELA_API_KEY;
   if (apiKey) {
-    configure({
+    const shamela = await import("shamela");
+    shamela.configure({
       apiKey,
       booksEndpoint: process.env.SHAMELA_API_BOOKS_ENDPOINT || "https://shamela.ws/api/books",
       masterPatchEndpoint: process.env.SHAMELA_API_MASTER_PATCH_ENDPOINT || "https://shamela.ws/api/master_patch",
       sqlJsWasmUrl: join(process.cwd(), "node_modules/sql.js/dist/sql-wasm.wasm")
     });
-    const book = await getBook(Number(id));
+    const book = await shamela.getBook(Number(id));
     return mapPages("shamela", id, { ...book, title: asText(body.title), author: asText(body.author) }, metadataFrom(body));
   }
   const tools = await listShamelaTools();
