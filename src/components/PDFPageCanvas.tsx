@@ -4,7 +4,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/
 import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol } from "./pdfTypes";
 import { formatTimestamp } from "./pdfTypes";
 
-export type PDFToolMode = "select" | "highlight" | "underline" | "text" | PDFRevisionSymbol;
+export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | PDFRevisionSymbol;
 interface PDFPageCanvasProps {
  pdfDoc:PDFDocumentProxy; pageNumber:number; containerWidth:number; zoom:number; defaultAspectRatio:number;
  activeTool:PDFToolMode; activeColor:string; activeStars:1|2|3; annotations:PDFAnnotation[];
@@ -110,6 +110,9 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   }else if(activeTool==="underline"){
    const x1=Math.min(dragOrigin.x,point.x),x2=Math.max(x1+.035,Math.max(dragOrigin.x,point.x));
    onAddAnnotation({type:"underline",page:pageNumber,color:activeColor,x1,y1:dragOrigin.y,x2:Math.min(1,x2),y2:dragOrigin.y});
+  }else if(activeTool==="bracket"){
+   const x=Math.min(dragOrigin.x,point.x),y=Math.min(dragOrigin.y,point.y),w=Math.max(.025,Math.abs(point.x-dragOrigin.x)),h=Math.max(.015,Math.abs(point.y-dragOrigin.y));
+   onAddAnnotation({type:"bracket",page:pageNumber,color:activeColor,x,y,w:Math.min(1-x,w),h:Math.min(1-y,h)});
   }else if(activeTool==="text"){
    const rawW=Math.abs(point.x-dragOrigin.x),rawH=Math.abs(point.y-dragOrigin.y);
    const w=Math.min(1,Math.max(.12,rawW)),h=Math.min(1,Math.max(.045,rawH));
@@ -127,6 +130,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  };
  const previewHighlight=dragOrigin&&dragCurrent&&activeTool==="highlight"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.max(.02,Math.abs(dragCurrent.x-dragOrigin.x)),h:Math.max(.012,Math.abs(dragCurrent.y-dragOrigin.y))}:null;
  const previewUnderline=dragOrigin&&dragCurrent&&activeTool==="underline"?{x1:Math.min(dragOrigin.x,dragCurrent.x),x2:Math.max(Math.min(dragOrigin.x,dragCurrent.x)+.02,Math.max(dragOrigin.x,dragCurrent.x)),y:dragOrigin.y}:null;
+ const previewBracket=dragOrigin&&dragCurrent&&activeTool==="bracket"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
  const previewTextBox=dragOrigin&&dragCurrent&&activeTool==="text"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
  const startMove=(event:React.PointerEvent<HTMLDivElement>,item:PDFTextAnnotation)=>{
   if(activeTool!=="select"||editingTextId===item.id||(event.target as HTMLElement).closest("[data-annot-control]"))return;
@@ -158,6 +162,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
    {bookmarked&&<div data-annot-ui title="Bookmarked revision page" style={{position:"absolute",right:0,top:0,width:0,height:0,borderTop:"30px solid #710912",borderLeft:"30px solid transparent",filter:"drop-shadow(0 1px 1px #0005)"}}/>}
    {annotations.filter(a=>a.type==="highlight").map(item=>item.type==="highlight"?<div key={item.id} style={{left:item.x*100+"%",top:item.y*100+"%",width:item.w*100+"%",height:item.h*100+"%",backgroundColor:item.color,opacity:.42,mixBlendMode:"multiply",position:"absolute",pointerEvents:"none"}}/>:null)}
    {(annotations.some(a=>a.type==="underline")||previewUnderline)&&<svg className="absolute inset-0 w-full h-full pointer-events-none">{annotations.filter(a=>a.type==="underline").map(item=>item.type==="underline"?<line key={item.id} x1={item.x1*100+"%"} y1={item.y1*100+"%"} x2={item.x2*100+"%"} y2={item.y2*100+"%"} stroke={item.color} strokeWidth={2.5} strokeLinecap="round"/>:null)}{previewUnderline&&<line x1={previewUnderline.x1*100+"%"} y1={previewUnderline.y*100+"%"} x2={previewUnderline.x2*100+"%"} y2={previewUnderline.y*100+"%"} stroke={activeColor} strokeWidth={2.5} strokeDasharray="4 2"/>}</svg>}
+   {(annotations.some(a=>a.type==="bracket")||previewBracket)&&<svg className="absolute inset-0 w-full h-full pointer-events-none">{annotations.filter(a=>a.type==="bracket").map(item=>item.type==="bracket"?<g key={item.id} fill="none" stroke={item.color} strokeWidth="2.5" strokeLinecap="square"><path d={"M "+(item.x*100)+"% "+(item.y*100)+"% h 1.4% M "+(item.x*100)+"% "+(item.y*100)+"% v "+(item.h*100)+"% h 1.4% M "+((item.x+item.w)*100)+"% "+(item.y*100)+"% h -1.4% M "+((item.x+item.w)*100)+"% "+(item.y*100)+"% v "+(item.h*100)+"% h -1.4%"}/></g>:null)}{previewBracket&&<rect x={previewBracket.x*100+"%"} y={previewBracket.y*100+"%"} width={previewBracket.w*100+"%"} height={previewBracket.h*100+"%"} fill="none" stroke={activeColor} strokeWidth="2" strokeDasharray="4 3"/>}</svg>}
    {previewHighlight&&<div style={{left:previewHighlight.x*100+"%",top:previewHighlight.y*100+"%",width:previewHighlight.w*100+"%",height:previewHighlight.h*100+"%",backgroundColor:activeColor,opacity:.42,position:"absolute",pointerEvents:"none"}}/>}
    {previewTextBox&&<div style={{left:previewTextBox.x*100+"%",top:previewTextBox.y*100+"%",width:previewTextBox.w*100+"%",height:previewTextBox.h*100+"%",border:"1px dashed "+activeColor,position:"absolute",pointerEvents:"none"}}/>}
    {symbols.map(item=>item.type==="symbol"?<div key={item.id} data-annot-ui onClick={event=>{event.stopPropagation();setSelectedSymbolId(item.id);setSelectedTextId(null)}} style={{position:"absolute",left:item.x*100+"%",top:item.y*100+"%",transform:"translate(-50%,-50%)",color:item.color,fontSize: item.symbol==="square"?25:22,fontWeight:800,lineHeight:1,cursor:"pointer",textShadow:"0 1px 1px #fff",padding:1}} title={item.symbol==="tick"?"Must-read / highest-priority revision":item.symbol==="square"?"Very important passage":item.symbol==="arrow"?"Read and revise this passage":(item.stars||1)+"-star importance"}>{item.symbol==="tick"?"✓":item.symbol==="square"?"□":item.symbol==="arrow"?"➜":"★".repeat(item.stars||1)}{selectedSymbolId===item.id&&<button data-annot-control onClick={event=>{event.stopPropagation();onDeleteAnnotation(item.id);setSelectedSymbolId(null)}} title="Delete mark" style={{position:"absolute",left:"100%",top:"-8px",background:"#710912",color:"#fff",border:0,borderRadius:9,fontSize:10,width:18,height:18,cursor:"pointer"}}><X size={10}/></button>}</div>:null)}
