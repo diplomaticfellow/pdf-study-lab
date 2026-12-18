@@ -29,6 +29,7 @@ export function parseBookJson(raw:string,filename:string):ParsedBookImport{
  const science=asString(book.science)||asString(category.name)||asString(category.title);
  const source=asString(book.source)||(Array.isArray(book.parts)?"shamela":Array.isArray(book.pages)?"turath":"user-import");
  const pages:string[]=[];
+ const tocByPage=new Map(list(book.table_of_contents).map(entry=>{const item=asRecord(entry);return [asString(item.page),asString(item.title)||asString(item.content)] as [string,string]}));
  const directPassages=list(book.passages);
  if(directPassages.length){
   for(const item of directPassages){
@@ -44,7 +45,7 @@ export function parseBookJson(raw:string,filename:string):ParsedBookImport{
     const pageNumber=asString(page.page_number)||asString(page.page)||asString(page.page_id)||asString(page.id);
     const body=asString(page.body)||asString(page.content)||asString(page.text);
     const footnote=asString(page.footnote);
-    const heading=asString(page.title);
+    const heading=asString(page.title)||tocByPage.get(pageNumber)||"";
     const label=[partLabel?"Vol. "+partLabel:"",pageNumber?"p. "+pageNumber:""].filter(Boolean).join(" · ");
     const chunks=[label?"["+label+"]":"",heading,body,footnote?"Footnotes:\n"+footnote:""].filter(Boolean);
     if(chunks.length)pages.push(chunks.join("\n"));
