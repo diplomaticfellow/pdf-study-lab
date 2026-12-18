@@ -4,10 +4,10 @@ import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "../server/p
 
 test("Shamela MCP adapter initializes a session, discovers tools and calls them", async () => {
   const originalFetch = globalThis.fetch;
-  const calls: Array<{ method: string; headers: Headers; params?: Record<string, unknown> }> = [];
+  const calls = [];
   globalThis.fetch = async (_input, init) => {
     const headers = new Headers(init?.headers);
-    const request = JSON.parse(String(init?.body ?? "{}")) as { method: string; params?: Record<string, unknown> };
+    const request = JSON.parse(String(init?.body ?? "{}"));
     calls.push({ method: request.method, headers, params: request.params });
     if (request.method === "initialize") {
       return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-03-26" } }), {
