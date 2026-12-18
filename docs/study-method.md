@@ -84,18 +84,13 @@ Open **Revise** to switch between these navigation passes:
 
 The page chips jump directly to those pages. Use the mark hierarchy within each page: ticks first, then squares/arrows/stars, then the precise underlined or bracketed portions. The full PDF is always available for the deepest revision.
 
-## 8. Cross-reference the whole workspace
+## 8. Add numbered research notes to a PDF
 
-References should connect the notebook and the book rather than leave ideas isolated.
-
-- `[[Note title]]` links one note to another by title.
-- `@{Note title}` is an explicit mention/reference to another note. It also creates a graph relationship and a backlink.
-- `#topic` references a topic/tag. Use the same tag on related notes to connect them in the knowledge graph.
-- A PDF annotation can also be explicitly linked to a note using the link control in the annotation list. The graph then connects that note to the PDF source.
-
-Use the exact note title inside `[[...]]` or `@{...}`. These references are textual and local; they do not call an external service.
+Choose **Pin** in the PDF toolbar, then click the page where the thought belongs. Study Lab assigns the next number for that PDF and creates a matching notebook entry. Clicking the numbered circle opens its notebook in the right-hand pane; the note remains available in the Vault. Pin numbering is persisted per PDF and does not restart when a pin is deleted.
 
 ## 9. Keyboard shortcuts
+
+
 
 When the PDF reader is active and focus is not inside a text field or editor:
 
@@ -106,7 +101,7 @@ When the PDF reader is active and focus is not inside a text field or editor:
 | Ctrl/Cmd + H | Highlight |
 | Ctrl/Cmd + U | Underline |
 | Ctrl/Cmd + B | Bracket |
-| Ctrl/Cmd + 1 / 2 / 3 / 4 | Tick / square / arrow / star |
+| Ctrl/Cmd + 1 / 2 / 3 / 4 / 5 | Tick / square / arrow / star / numbered pin |
 | Ctrl/Cmd + Z | Undo last annotation |
 | Escape | Select / move |
 
