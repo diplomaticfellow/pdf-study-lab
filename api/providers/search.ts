@@ -32,9 +32,9 @@ export function normalizeTurath(value: unknown): ProviderSearchResult[] {
       try { meta = asRecord(JSON.parse(rawMeta)); } catch { /* malformed metadata is optional */ }
     }
     const id = asText(row.book_id, row.bookId, row.id, asRecord(row.book).id);
-    const title = asText(meta.name, row.title, row.bookTitle, row.book_title, asRecord(row.book).title, row.name);
+    const title = asText(meta.book_name, meta.name, row.title, row.bookTitle, row.book_title, asRecord(row.book).title, row.name);
     if (!id || !title) return null;
-    const author = asText(row.author, row.authorName, asRecord(row.author).name);
+    const author = asText(meta.author_name, row.author, row.authorName, asRecord(row.author).name);
     return {
       provider: 'turath',
       providerId: id,
@@ -45,7 +45,8 @@ export function normalizeTurath(value: unknown): ProviderSearchResult[] {
       description: toPlainText(asText(row.snip, row.snippet, row.text, row.content, row.excerpt)).slice(0, 420),
       category: asText(row.category, meta.category, meta.cat_id, asRecord(row.category).name),
       edition: asText(row.edition, meta.details),
-      year: asText(row.year)
+      year: asText(row.year),
+      page: asText(meta.page)
     };
   }));
 }
