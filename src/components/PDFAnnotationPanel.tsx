@@ -15,6 +15,7 @@ import {
   List,
   Clock,
   X,
+  Link2,
 } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist/types/src/display/api";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
@@ -29,7 +30,7 @@ interface PDFAnnotationPanelProps {
  pdfUrl:string; pdfFilename:string; annotations:PDFAnnotation[];
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
  onUpdateAnnotation:(annotationId:string,updates:{text?:string;x?:number;y?:number;w?:number;h?:number;fontSize?:number})=>void;
- onDeleteAnnotation:(annotationId:string)=>void; onUndoAnnotation:()=>void; onClearAnnotations:()=>void; minFrameHeight?:string;
+ onDeleteAnnotation:(annotationId:string)=>void; onUndoAnnotation:()=>void; onClearAnnotations:()=>void; minFrameHeight?:string;\n activeNoteId?:string; onLinkAnnotation?:(annotationId:string,noteId:string|null)=>void;
 }
 
 const HIGHLIGHT_COLORS = [
@@ -39,7 +40,7 @@ const HIGHLIGHT_COLORS = [
   { id: "#70442B", label: "Dark Umber" },
 ] as const;
 
-export function PDFAnnotationPanel({pdfUrl,pdfFilename,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight}:PDFAnnotationPanelProps) {
+export function PDFAnnotationPanel({pdfUrl,pdfFilename,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,activeNoteId,onLinkAnnotation}:PDFAnnotationPanelProps) {
 
   const [activeTool, setActiveTool] = useState<PDFToolMode>("select");
   const [activeColor, setActiveColor] = useState<string>("#9A641F");
@@ -468,7 +469,7 @@ export function PDFAnnotationPanel({pdfUrl,pdfFilename,annotations,onAddAnnotati
                   </span>
 
                 </div>
-                <button
+                {activeNoteId&&onLinkAnnotation&&<button type="button" onClick={()=>onLinkAnnotation(annot.id,annot.noteId===activeNoteId?null:activeNoteId)} className={annot.noteId===activeNoteId?"text-[#C28D39] cursor-pointer flex-shrink-0":"text-[#EFE5D2]/50 hover:text-[#C28D39] cursor-pointer flex-shrink-0"} title={annot.noteId===activeNoteId?"Unlink from active note":"Link to active note"}><Link2 size={12}/></button>}\n                <button
                   type="button"
                   onClick={() => onDeleteAnnotation(annot.id)}
                   className="text-[#EFE5D2]/50 hover:text-[#710912] cursor-pointer flex-shrink-0"
