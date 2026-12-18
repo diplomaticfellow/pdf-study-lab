@@ -8,7 +8,7 @@ type Request = { method?: string; body?: unknown; headers?: Record<string, strin
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
 function metadataFrom(body: Record<string, unknown>) {
   return { title: asText(body.title), author: asText(body.author), sourceUrl: asText(body.sourceUrl),
-    science: asText(body.category), edition: asText(body.edition), year: asText(body.year) };
+    science: asText(body.category), edition: asText(body.edition), publisher: asText(body.publisher), year: asText(body.year) };
 }
 const bookCache = new Map<string, { book: ProviderBook; cachedAt: number }>();
 export function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: ReturnType<typeof metadataFrom>): ProviderBook {
@@ -44,7 +44,7 @@ export function mapPages(provider: ProviderName, id: string, raw: unknown, metad
   const author = asText(source.author, source.authorName, meta.author, metadata.author);
   return { provider, providerId: id, title, author, language: /[\u0600-\u06ff]/.test(title + author + (passages[0]?.text ?? "")) ? "ar" : "auto",
     sourceUrl: metadata.sourceUrl || (provider === "shamela" ? `https://shamela.ws/book/${id}` : `https://turath.io/book/${id}`),
-    science: metadata.science, edition: metadata.edition, year: metadata.year,
+    science: metadata.science, edition: metadata.edition || asText(source.edition, meta.edition, meta.details), publisher: asText(source.publisher, meta.publisher, metadata.publisher), year: metadata.year || asText(source.year, meta.year),
     volume: asText(source.volume) || (Array.isArray(source.parts) ? String(source.parts.length) : ""), passages };
 }
 async function fetchShamelaBook(id: string, body: Record<string, unknown>): Promise<ProviderBook> {
