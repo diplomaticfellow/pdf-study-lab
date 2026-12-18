@@ -6,15 +6,20 @@ A local-first study workspace for reading your own Islamic books, annotating PDF
 
 1. Upload your PDFs with **Add PDFs**. They are stored in this browser's IndexedDB and remain in your library after refreshes and browser restarts.
 2. Organise the library with science, sub-science, study stage, language, and source metadata when importing structured text. PDFs retain their folder paths when they are bundled under `public/pdfs`.
-3. Open a PDF in the Study desk, annotate it, and link marks to notes.
-4. Write nested notes, link notes with `[[wiki links]]`, connect notes to book passages, and explore the graph.
-5. Search Arabic and English notes, metadata, imported passages, and PDF annotations.
-6. Export a complete ZIP backup containing the workspace data and locally uploaded PDFs. Restore that ZIP in another browser to move the library.
+3. Open a PDF in the Study desk. Build its source key and index, then annotate the pages directly as you study.
+4. Use tick, square, arrow, stars, underlines, brackets, and transparent text objects to turn the PDF into your layered summary.
+5. Revise through the complete-mark, symbols-only, tick-only, and folded-tick-page passes.
+6. Use the optional notes pane for longer standalone material, nested notes, `[[wiki links]]`, and the knowledge graph.
+7. Search Arabic and English notes, metadata, imported passages, and PDF annotations.
+8. Export a complete ZIP backup containing workspace data, per-book annotations, source keys, page indices, bookmarks, and locally uploaded PDFs. Restore that ZIP in another browser to move the library.
 
 ## Included
 
 - **Library:** one collection for repository PDFs, locally uploaded PDFs, and manually imported text books.
-- **PDF reader:** PDF.js reader, page navigation, text/area annotations, note links, and annotated PDF export.
+- **On-book study method:** per-book teacher/source key with colour attribution, topic-to-page index, foldable bookmarks, reference-numbered margin notes, and four layered revision passes (complete marks, symbols, ticks, folded tick pages).
+- **Revision marks:** tick (highest priority), square, arrow, one-to-three stars, underline, brackets, and highlights; ticks automatically bookmark their pages.
+- **Free-form PDF text objects:** transparent by default, no permanent outline, draggable and resizable from eight handles, with font family/size, bold, italic, underline, colour, alignment, and optional background controls.
+- **PDF reader:** PDF.js reader, page navigation, on-page annotation overlays, note links, and annotated PDF export.
 - **Local PDF uploads:** PDF files are stored as binary Blobs in IndexedDB, not temporary object URLs. Uploaded PDFs are restored automatically when the app opens again.
 - **Study desk:** split source reader and personal notebook.
 - **Rich notes:** headings, formatting, lists, blockquotes, highlighting, tags, nested subnotes, autosave, revision snapshots, and PDF note export.
@@ -24,6 +29,10 @@ A local-first study workspace for reading your own Islamic books, annotating PDF
 - **Manual text import:** TXT, Markdown, HTML, EPUB, and structured JSON. No provider account or API credentials are needed.
 - **Local-first persistence:** IndexedDB for workspace data and PDF binaries, with migration/fallback for older text workspaces.
 - **Portable backup:** ZIP export/restore includes notes, books, annotations, graph layout, and uploaded PDF files.
+
+## Study method
+
+The PDF reader implements an on-book, layered revision workflow inspired by the SOK Academy orientation lecture. The book is the primary summary: source keys keep multiple explanations attributed, index entries map subjects to pages, ticks/squares/arrows/stars encode revision priority, and tick pages are bookmarked for rapid review. Text objects are transparent, borderless unless selected, and freely positionable/resizable with presentation-style formatting controls. The separate notes pane remains optional. See [`docs/study-method.md`](docs/study-method.md) for the complete guide and limitations.
 
 ## Run locally
 
