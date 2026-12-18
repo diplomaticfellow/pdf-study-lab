@@ -10,7 +10,7 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 - **Passage references:** stable numbered note references, selected-quotation anchors, whole-passage links, backlinks, and note-to-note `[[wiki links]]`.
 - **Graph:** visual note graph connected by wiki links and shared source passages, with title/content/tag filtering.
 - **Search:** searches note titles/content/tags and imported text, with basic Arabic normalization.
-- **PDF reader:** retains PDF.js annotations and annotated PDF export.
+- **PDF reader:** retains PDF.js annotations and annotated-PDF export; individual PDF marks can be linked bidirectionally to notes and appear in note PDF exports.
 - **Persistence:** IndexedDB workspace storage with localStorage migration/fallback; PDF annotations remain browser-local.
 - **Backup:** export and restore the workspace as JSON.
 - **OCR:** browser-side Tesseract OCR for batches of printed Arabic and English page images, with a manual correction step before import.
