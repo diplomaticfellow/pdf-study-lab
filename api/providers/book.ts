@@ -1,6 +1,6 @@
 
 import { join } from "node:path";
-import { convertContentToMarkdown } from "shamela/content";
+import { convertContentToMarkdown, splitPageBodyFromFooter } from "shamela/content";
 import { getBookFile, getBookInfo } from "turath-sdk";
 import { asRecord, asText, stablePassageId, toPlainText, type ProviderBook, type ProviderName } from "./shared";
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "./shamela-mcp";
@@ -10,6 +10,7 @@ function metadataFrom(body: Record<string, unknown>) {
   return { title: asText(body.title), author: asText(body.author), sourceUrl: asText(body.sourceUrl),
     science: asText(body.category), edition: asText(body.edition), year: asText(body.year) };
 }
+const bookCache = new Map<string, { book: ProviderBook; cachedAt: number }>();
 function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: ReturnType<typeof metadataFrom>): ProviderBook {
   const root = asRecord(raw);
   const book = asRecord(root.book);
@@ -17,13 +18,15 @@ function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: Re
   const meta = asRecord(source.meta);
   const indexes = asRecord(source.indexes);
   const headings = Array.isArray(indexes.headings) ? indexes.headings.map(asRecord) : [];
+  const shamelaTitles = Array.isArray(source.titles) ? source.titles.map(asRecord) : [];
   const rawPages = Array.isArray(source.pages) ? source.pages as unknown[] : Array.isArray(source.parts)
     ? (source.parts as unknown[]).flatMap(part => Array.isArray(asRecord(part).pages) ? asRecord(part).pages as unknown[] : []) : [];
   const passages = rawPages.map((value, index) => {
     const page = asRecord(value);
     const rawBody = asText(page.content, page.body, page.text);
-    const bodyText = provider === "shamela" ? toPlainText(convertContentToMarkdown(rawBody)) : toPlainText(rawBody);
-    const footnotes = toPlainText(asText(page.footnote, page.footnotes));
+    const splitContent = provider === "shamela" ? splitPageBodyFromFooter(rawBody) : [rawBody, ""] as const;
+    const bodyText = provider === "shamela" ? toPlainText(convertContentToMarkdown(splitContent[0])) : toPlainText(rawBody);
+    const footnotes = toPlainText(asText(page.footnote, page.footnotes)) || toPlainText(convertContentToMarkdown(splitContent[1]));
     const pageNo = asText(page.page_number, page.page, page.number, page.id);
     const part = asText(page.part, page.volume, page.vol);
     const indexedHeadings = headings.filter(item => String(item.page) === pageNo).map(item => "#".repeat(Math.max(2, Math.min(6, Number(item.level) + 1 || 2))) + " " + asText(item.title)).join("\\n");
@@ -78,8 +81,12 @@ export default async function handler(req: Request, res: Response) {
   const id = asText(body.providerId);
   if (!provider || !id || !/^\d+$/.test(id)) return res.status(400).json({ error: "A valid provider and numeric book ID are required." });
   try {
+    const cacheKey = provider + ":" + id;
+    let cached = bookCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt > 15 * 60 * 1000) { bookCache.delete(cacheKey); cached = undefined; }
     let book: ProviderBook;
-    if (provider === "shamela") book = await fetchShamelaBook(id, body);
+    if (cached) book = cached.book;
+    else if (provider === "shamela") book = await fetchShamelaBook(id, body);
     else {
       const [file, info] = await Promise.allSettled([getBookFile(Number(id)), getBookInfo(Number(id))]);
       if (file.status !== "fulfilled") throw file.reason;
@@ -92,7 +99,12 @@ export default async function handler(req: Request, res: Response) {
       }));
     }
     if (!book.passages.length) throw new Error("The provider returned book metadata but no readable pages.");
-    return res.status(200).json({ book });
+    if (!cached) bookCache.set(cacheKey, { book, cachedAt: Date.now() });
+    const offset = Math.max(0, Number(body.offset) || 0);
+    const limit = Math.min(250, Math.max(25, Number(body.limit) || 150));
+    const passages = book.passages.slice(offset, offset + limit);
+    const nextOffset = offset + passages.length;
+    return res.status(200).json({ book: { ...book, passages }, totalPassages: book.passages.length, nextOffset, hasMore: nextOffset < book.passages.length });
   } catch (error) {
     return res.status(502).json({ error: error instanceof Error ? error.message : "Provider book retrieval failed." });
   }
