@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, feature/knowledge-workspace-foundation]
   pull_request:
     branches: [main]
 jobs:
