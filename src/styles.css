@@ -50,3 +50,6 @@ button,input,textarea,select{accent-color:var(--gold)}
 .tag-editor-input{width:100%;padding:8px 9px;background:var(--ground);border:1px solid var(--espresso);color:var(--parchment);font:11px Arial,sans-serif;letter-spacing:normal;outline:none}
 .tag-editor-input:focus{border-color:var(--gold)}
 .note-row small{display:block;color:var(--muted);font-size:9px;margin:3px 0 0 22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.import-file-label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;background:var(--espresso);border:1px dashed var(--gold);color:var(--parchment);font-size:10px;letter-spacing:.1em}
+.import-file-label input{max-width:75%;padding:4px;border:0;background:transparent;color:var(--muted);font-size:10px}
