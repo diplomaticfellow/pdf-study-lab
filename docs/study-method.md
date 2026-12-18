@@ -69,7 +69,7 @@ Entries are sorted by page, and clicking a page number takes you directly there.
 
 Use the bookmark control to fold or unfold the current page. Adding a tick automatically bookmarks that page. The page itself displays a folded-corner marker.
 
-The bookmarks list is intentionally distinct from the marks list: a bookmark is a navigation destination, while a tick is a priority instruction. The rapid folded-page revision layer only includes bookmarked pages that still contain a tick.
+The bookmarks list is intentionally distinct from the marks list: a bookmark is a navigation destination, while a tick is a priority instruction. A tick automatically bookmarks its page, but you can also bookmark any other page you want to revisit. The folded-page revision layer includes every bookmarked page.
 
 ## 7. Revise in layers
 
@@ -78,7 +78,7 @@ Open **Revise** to switch between these navigation passes:
 1. **Complete — underlines + all marks:** visit every page where you left a mark or annotation.
 2. **Symbols only:** visit pages with ticks, squares, arrows, stars, or brackets.
 3. **Ticks — summary of summary:** visit only pages containing ticks.
-4. **Folded pages — tick bookmarks:** visit bookmarked pages that contain a tick.
+4. **Folded pages — bookmarks:** visit every bookmarked page. Tick pages are included automatically, and you can fold additional pages manually.
 
 The page chips jump directly to those pages. Use the mark hierarchy within each page: ticks first, then squares/arrows/stars, then the precise underlined or bracketed portions. The full PDF is always available for the deepest revision.
 
