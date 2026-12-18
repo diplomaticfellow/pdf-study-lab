@@ -5,7 +5,7 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 ## Current foundation
 
 - **Library:** imported structured text and PDFs in one source list, with title search and language/source filters. Book records can carry science, sub-science, study stage, edition, publisher, year, volume, source type and source URL metadata.
-- **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note. JSON imports preserve bibliographic metadata.
+- **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, `.html`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note. JSON imports preserve bibliographic metadata.
 - **Rich notes:** Tiptap formatting (headings, bold, italic, underline, highlight, lists, blockquotes), autosaved locally, with Obsidian-style `[[Note title]]` links; delete notes and print/export individual notes with source references to PDF.
 - **Passage references:** stable numbered note references, selected-quotation anchors, whole-passage links, backlinks, and note-to-note `[[wiki links]]`.
 - **Graph:** visual graph of note and book/source nodes, connected by wiki links and shared source passages, with title/content/tag filtering.
@@ -30,4 +30,4 @@ No external credentials are required for local-first features. Source integratio
 
 ## Structured book import
 
-The importer accepts JSON using the [book import schema](docs/book-import.schema.json). See the [Arabic book example](docs/book-import.example.json). Include passages as strings or objects with a `text` field; optional metadata includes science, sub-science, stage, language, edition and source provenance. Native Shamela/Turath database formats are not yet imported directly; convert authorized exports into this documented JSON shape first.
+The importer accepts TXT, Markdown, HTML, or JSON using the [book import schema](docs/book-import.schema.json). See the [Arabic book example](docs/book-import.example.json). Include passages as strings or objects with a `text` field; optional metadata includes science, sub-science, stage, language, edition and source provenance. Native Shamela/Turath database formats are not yet imported directly; convert authorized exports into this documented JSON shape first.
