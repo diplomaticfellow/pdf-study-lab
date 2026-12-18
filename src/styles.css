@@ -90,3 +90,8 @@ button,input,textarea,select{accent-color:var(--gold)}
 .graph-source-node rect{stroke:var(--gold);stroke-width:1.5}
 .graph-source-node text{fill:var(--parchment);font:11px Arial}
 .graph-source-node:hover rect{fill:var(--crimson)}
+
+.graph-controls{display:flex;align-items:center;gap:5px;margin:-8px 0 12px;color:var(--muted);font-size:10px}
+.graph-controls button{display:grid;place-items:center;width:28px;height:27px;background:var(--surface);border:1px solid var(--espresso);color:var(--gold)}
+.graph-controls button:hover{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
+.graph-controls span{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
