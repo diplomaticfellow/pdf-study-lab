@@ -78,7 +78,7 @@ async function fetchShamelaBook(id: string, body: Record<string, unknown>): Prom
 }
 export default async function handler(req: Request, res: Response) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (!allowRequest('book:' + clientKey(req.headers), 40, 60_000)) return res.status(429).json({ error: 'Book import rate limit reached. Wait a minute and continue.' });
+  if (!allowRequest('book:' + clientKey(req.headers), 120, 60_000)) return res.status(429).json({ error: 'Book import rate limit reached. Wait a minute and continue.' });
   const body = asRecord(req.body);
   const provider = body.provider === "shamela" ? "shamela" : body.provider === "turath" ? "turath" : null;
   const id = asText(body.providerId);
