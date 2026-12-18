@@ -9,11 +9,18 @@ function parseHexToRgb(hex:string):RGB{
 }
 function toWinAnsiSafe(text:string){return text.replace(/[^\x20-\x7E\xA0-\xFF]/g,"?").trim()||"[Note]"}
 function wrapText(text:string,maxChars:number){const words=text.split(/\s+/).filter(Boolean),lines:string[]=[];let line="";for(const word of words){if(!line)line=word.slice(0,maxChars);else if(line.length+1+word.length<=maxChars)line+=" "+word;else{lines.push(line);line=word.slice(0,maxChars)}}if(line)lines.push(line);return lines}
+function bracketPath(page:PDFPage,x:number,y:number,w:number,h:number,pageWidth:number,pageHeight:number,color:RGB){
+ const left=x*pageWidth,right=(x+w)*pageWidth,top=pageHeight-y*pageHeight,bottom=pageHeight-(y+h)*pageHeight;
+ const arm=Math.min(12,Math.max(4,(bottom-top)*.22));
+ const line=(x1:number,y1:number,x2:number,y2:number)=>page.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},thickness:1.8,color,opacity:.95});
+ line(left,top,left+arm,top);line(left,top,left,bottom);line(left,bottom,left+arm,bottom);
+ line(right,top,right-arm,top);line(right,top,right,bottom);line(right,bottom,right-arm,bottom);
+}
 function symbolPath(page:PDFPage,annotation:PDFSymbolAnnotation,pageWidth:number,pageHeight:number){
  const cx=annotation.x*pageWidth,cy=pageHeight-annotation.y*pageHeight,color=parseHexToRgb(annotation.color),size=17;
  const line=(x1:number,y1:number,x2:number,y2:number)=>page.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},thickness:2.2,color,opacity:.98});
  if(annotation.symbol==="tick"){line(cx-size*.5,cy,cx-size*.12,cy-size*.36);line(cx-size*.12,cy-size*.36,cx+size*.55,cy+size*.4);return}
- if(annotation.symbol==="square"){page.drawRectangle({x:cx-size*.55,y:cy-size*.55,width:size*1.1,height:size*1.1,borderColor:color,borderWidth:2,opacity:0});return}
+ if(annotation.symbol==="square"){page.drawRectangle({x:cx-size*.55,y:cy-size*.55,width:size*1.1,height:size*1.1,borderColor:color,borderWidth:2,borderOpacity:.98,opacity:0});return}
  if(annotation.symbol==="arrow"){line(cx-size*.55,cy,cx+size*.55,cy);line(cx+size*.55,cy,cx+size*.12,cy+size*.38);line(cx+size*.55,cy,cx+size*.12,cy-size*.38);return}
  const count=annotation.stars||1,starSize=13,totalWidth=count*starSize+(count-1)*2,startX=cx-totalWidth/2+starSize/2;
  for(let index=0;index<count;index++){
@@ -83,6 +90,8 @@ export async function buildAnnotatedPdfBytes(originalPdfBytes:ArrayBuffer|Uint8A
    page.drawRectangle({x,y:Math.max(0,y),width:w,height:h,color,opacity:.42});
   }else if(annotation.type==="underline"){
    page.drawLine({start:{x:annotation.x1*pageWidth,y:pageHeight-annotation.y1*pageHeight},end:{x:annotation.x2*pageWidth,y:pageHeight-annotation.y2*pageHeight},thickness:2,color,opacity:.9});
+  }else if(annotation.type==="bracket"){
+   bracketPath(page,annotation.x,annotation.y,annotation.w,annotation.h,pageWidth,pageHeight,color);
   }else if(annotation.type==="symbol"){
    symbolPath(page,annotation,pageWidth,pageHeight);
   }else if(annotation.type==="text"){
