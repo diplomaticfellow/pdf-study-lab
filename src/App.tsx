@@ -147,7 +147,15 @@ function App(){
  const graphEdges=graphNodes.flatMap(n=>noteLinks(n).filter(target=>n.id<target.id).map(target=>({a:n.id,b:target.id})));
  const graphBooks=allBooks.filter(b=>b.passages.some(p=>graphNodes.some(n=>n.linkedPassages.includes(p.id))));
   const graphPdfSources=files.filter(file=>(annotationsByFile[file.id]??readAnnotations(file.path)).length>0);
-  const graphPdfEdges=graphNodes.flatMap(n=>(n.linkedPdfAnnotations??[]).filter(ref=>graphPdfSources.some(file=>file.id===ref.fileId)).map(ref=>({noteId:n.id,fileId:ref.fileId,annotationId:ref.annotationId,page:ref.page})));
+  const graphPdfEdges=[
+   ...graphNodes.flatMap(n=>(n.linkedPdfAnnotations??[]).filter(ref=>graphPdfSources.some(file=>file.id===ref.fileId)).map(ref=>({noteId:n.id,fileId:ref.fileId,annotationId:ref.annotationId,page:ref.page}))),
+   ...graphPdfSources.flatMap(file=>(annotationsByFile[file.id]??readAnnotations(file.path)).filter(a=>a.type==="text").flatMap(a=>{
+    const body=a.type==="text"?a.text:"";
+    const mentions=Array.from(body.matchAll(/@\\{([^}]+)\\}/g)).map(m=>m[1]!.trim().toLowerCase());
+    const tags=Array.from(body.matchAll(/#([\\p{L}\\p{N}_-]+)/gu)).map(m=>m[1]!.toLowerCase());
+    return graphNodes.filter(n=>mentions.includes(n.title.toLowerCase())||tags.some(tag=>n.tags.some(t=>t.toLowerCase()===tag)||n.title.toLowerCase().includes(tag))).map(n=>({noteId:n.id,fileId:file.id,annotationId:a.id,page:a.page}));
+   }))
+  ];
  const graphSourceEdges=graphNodes.flatMap(n=>graphBooks.filter(b=>b.passages.some(p=>n.linkedPassages.includes(p.id))).map(b=>({noteId:n.id,bookId:b.id})));
  const notePosition=(id:string,index:number)=>graphPositions[id]??{x:110+(index*173)%680,y:90+(index*107)%360};
  const bookPosition=(id:string,index:number)=>graphPositions[id]??{x:110+(index*227)%680,y:475+(index%2)*35};
