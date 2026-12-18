@@ -4,8 +4,8 @@ const port = Number(process.env.API_PORT || 8787);
 createServer(async (request, response) => {
   const pathname = new URL(request.url || "/", "http://127.0.0.1").pathname;
   const routes: Record<string, () => Promise<{ default: (req: { method?: string; body?: unknown }, res: { status: (code: number) => any; json: (body: unknown) => void }) => Promise<unknown> | unknown }>> = {
-    "/api/providers/search": () => import("../api/providers/search"),
-    "/api/providers/book": () => import("../api/providers/book")
+    "/api/providers/search": () => import("../api/providers/search.ts"),
+    "/api/providers/book": () => import("../api/providers/book.ts")
   };
   const load = routes[pathname];
   if (!load) { response.writeHead(404).end("Not found"); return; }
