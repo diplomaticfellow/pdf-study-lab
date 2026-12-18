@@ -10,7 +10,7 @@
     "pdfs:scan": "node scripts/generate-pdf-manifest.mjs",
     "predev": "npm run pdfs:scan",
     "prebuild": "npm run pdfs:scan",
-    "test": "vitest run"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.0",
@@ -31,7 +31,6 @@
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "typescript": "^5.8.3",
-    "vitest": "^4.0.13"
+    "typescript": "^5.8.3"
   }
 }
