@@ -96,6 +96,10 @@ export async function buildAnnotatedPdfBytes(originalPdfBytes:ArrayBuffer|Uint8A
    bracketPath(page,annotation.x,annotation.y,annotation.w,annotation.h,pageWidth,pageHeight,color);
   }else if(annotation.type==="symbol"){
    symbolPath(page,annotation,pageWidth,pageHeight);
+  }else if(annotation.type==="pin"){
+   const cx=annotation.x*pageWidth,cy=pageHeight-annotation.y*pageHeight;
+   page.drawCircle({x:cx,y:cy,size:10,color,borderColor:rgb(1,1,1),borderWidth:1.4});
+   page.drawText(String(annotation.number??""),{x:cx-4.5,y:cy-3.2,size:8,font,color:rgb(1,1,1)});
   }else if(annotation.type==="text"){
    const boxX=annotation.x*pageWidth,boxWidth=Math.max(8,annotation.w*pageWidth),boxHeight=Math.max(6,annotation.h*pageHeight),boxY=Math.max(0,pageHeight-(annotation.y+annotation.h)*pageHeight);
    const rendered=await textBoxPngBytes(annotation,boxWidth,boxHeight,pageHeight-annotation.y*pageHeight);
