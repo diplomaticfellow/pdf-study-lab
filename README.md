@@ -12,7 +12,7 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 - **Search:** searches note titles/content/tags and imported text, with basic Arabic normalization.
 - **PDF reader:** retains PDF.js annotations and annotated-PDF export; individual PDF marks can be linked bidirectionally to notes and appear in note PDF exports.
 - **Persistence:** IndexedDB workspace storage with localStorage migration/fallback; PDF annotations remain browser-local.
-- **Backup:** export and restore the workspace as JSON.
+- **Backup:** export and restore the workspace as JSON, including PDF annotations and note-to-PDF links.
 - **OCR:** browser-side Tesseract OCR for batches of printed Arabic and English page images, with a manual correction step before import.
 
 ## Run
