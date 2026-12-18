@@ -1,46 +1,53 @@
 # Study Lab
 
-A local-first, web-based knowledge workspace for students of knowledge: linked notes, source reading, PDF annotation and a connected knowledge graph.
+A local-first study workspace for reading your own Islamic books, annotating PDFs, writing linked notes, and building a personal knowledge graph.
 
-## Current foundation
+## Core workflow
 
-- **Library:** imported structured text and PDFs in one source list, with title search and language/source filters. Provider-imported books retain their source provider IDs and canonical source links.
-- **External catalogue:** combined server-side search across the official Shamela MCP endpoint and the Turath SDK. Results retain provider identity and can be imported into the local Study workspace. Book records can carry science, sub-science, study stage, edition, publisher, year, volume, source type and source URL metadata.
-- **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, `.html`, `.epub`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note. JSON imports preserve bibliographic metadata.
-- **Rich notes:** Tiptap formatting (headings, bold, italic, underline, highlight, lists, blockquotes), autosaved locally, with nested subnotes, Obsidian-style `[[Note title]]` links; delete notes, save manual revision snapshots, restore versions, and print/export individual notes with source references to PDF.
-- **Passage references:** stable numbered note references, selected-quotation anchors, whole-passage links, backlinks, and note-to-note `[[wiki links]]`.
-- **Graph:** visual graph of note and book/source nodes, connected by parent-child subnote relationships, wiki links and shared source passages, with title/content/tag filtering, draggable note/source nodes, pan, zoom and saved layouts.
-- **Search:** searches note titles/content/tags, book metadata, imported text and PDF annotation text, with case-insensitive Arabic diacritic, alif, ya, tatweel, Persian character and Arabic-digit normalization.
-- **PDF reader:** retains PDF.js annotations and annotated-PDF export; individual PDF marks can be linked bidirectionally to notes and appear in note PDF exports.
-- **Persistence:** IndexedDB workspace storage with localStorage migration/fallback; PDF annotations remain browser-local.
-- **Backup:** export and restore the workspace as JSON, including PDF annotations, note-to-PDF links and graph layout.
-- **OCR:** browser-side Tesseract OCR for batches of printed Arabic and English page images and selected page ranges in scanned PDFs, with a manual correction step before import.
+1. Upload your PDFs with **Add PDFs**. They are stored in this browser's IndexedDB and remain in your library after refreshes and browser restarts.
+2. Organise the library with science, sub-science, study stage, language, and source metadata when importing structured text. PDFs retain their folder paths when they are bundled under `public/pdfs`.
+3. Open a PDF in the Study desk, annotate it, and link marks to notes.
+4. Write nested notes, link notes with `[[wiki links]]`, connect notes to book passages, and explore the graph.
+5. Search Arabic and English notes, metadata, imported passages, and PDF annotations.
+6. Export a complete ZIP backup containing the workspace data and locally uploaded PDFs. Restore that ZIP in another browser to move the library.
 
-## Run
+## Included
+
+- **Library:** one collection for repository PDFs, locally uploaded PDFs, and manually imported text books.
+- **PDF reader:** PDF.js reader, page navigation, text/area annotations, note links, and annotated PDF export.
+- **Local PDF uploads:** PDF files are stored as binary Blobs in IndexedDB, not temporary object URLs. Uploaded PDFs are restored automatically when the app opens again.
+- **Study desk:** split source reader and personal notebook.
+- **Rich notes:** headings, formatting, lists, blockquotes, highlighting, tags, nested subnotes, autosave, revision snapshots, and PDF note export.
+- **Knowledge links:** passage anchors, note-to-note `[[wiki links]]`, backlinks, parent/child notes, and note/source graph edges.
+- **Search:** Arabic-aware normalization for diacritics, alif variants, ya, tatweel, Persian characters, and Arabic-Indic digits.
+- **OCR:** browser-side Tesseract OCR for printed Arabic and English page images and scanned PDF page ranges, with manual correction before import.
+- **Manual text import:** TXT, Markdown, HTML, EPUB, and structured JSON. No provider account or API credentials are needed.
+- **Local-first persistence:** IndexedDB for workspace data and PDF binaries, with migration/fallback for older text workspaces.
+- **Portable backup:** ZIP export/restore includes notes, books, annotations, graph layout, and uploaded PDF files.
+
+## Run locally
+
+Requirements: Node.js 24 or later.
 
 ```bash
 npm install
-cp .env.example .env.local
 npm run dev
 ```
 
-## Current limitations and next steps
+Then open the Vite URL shown in the terminal.
 
-This is the first functional architecture slice, not the finished Obsidian replacement. The provider catalogue is implemented as server-side API routes. Turath full-book import first uses the public JSON dump and falls back to the indexed page API when the dump is unavailable. A title still cannot be imported if its page index or pages are unavailable. Shamela catalogue search uses its official free, read-only MCP endpoint. Full Shamela book import uses the Shamela SDK and requires an API key issued by Shamela. Configure that key only as a server environment secret. Provider routes run locally through the companion Node API server and on Vercel through serverless functions. Provider access is read-only and must respect each service's usage and redistribution terms.
+## Adding PDFs
 
-No external credentials are required for local-first features or Turath access. Shamela full-book download requires credentials; its official MCP search is free and read-only. Source integrations must respect each provider's access and redistribution terms.
+Use **Add PDFs** in the top bar and select one or more PDF files. They are saved to the current browser profile. The files are not uploaded to a server and are not committed to GitHub.
 
-## Structured book import
+Browser storage is local to that browser profile and device. Export a ZIP backup regularly if the PDFs or notes matter. Restoring a ZIP imports the PDFs and study data into the current browser.
 
-The importer accepts TXT, Markdown, HTML, EPUB, or JSON using the [book import schema](docs/book-import.schema.json). See the [Arabic book example](docs/book-import.example.json). Include passages as strings or objects with a `text` field; optional metadata includes science, sub-science, stage, language, edition and source provenance. Local Shamela/Turath database files are not imported through the generic file picker; the provider catalogue handles direct API retrieval. Convert other authorized source exports into this documented JSON shape first.
+For PDFs that should ship with the website for every visitor, place them under `public/pdfs` in the repository. The PDF manifest generator scans that directory recursively during the build.
 
-See [Shamela and Turath import notes](docs/shamela-turath-import.md) for the supported JSON structures and provenance guidance.
+## Structured text import
 
+The Import text dialog accepts TXT, Markdown, HTML, EPUB, and JSON. JSON can include title, author, language, science, sub-science, stage, edition, publisher, year, volume, source, source URL, and an ordered array of passages. The schema and example are in `docs/book-import.schema.json` and `docs/book-import.example.json`.
 
-## Provider integration and deployment
+## Deployment
 
-- Run `npm run dev` to start Vite and the local Node 24 API server together. Provider routes are proxied under `/api/providers`.
-- The project includes Vercel configuration for the static Vite build and Node 24 provider functions. Deploy the repository to Vercel to enable the same API routes in production.
-- Turath search, full JSON book-file retrieval, and indexed page-by-page fallback use the public `turath-sdk` package. The importer reports a retrieval failure rather than saving a metadata-only record as a complete book.
-- Shamela search uses the official read-only MCP server at `https://mcp.shamela.ws` and does not require a key. Full-book import requires a Shamela API key. Add `SHAMELA_API_KEY`, `SHAMELA_API_BOOKS_ENDPOINT`, and `SHAMELA_API_MASTER_PATCH_ENDPOINT` as server-side environment variables in the hosting provider. Never add credentials to the frontend or commit them to Git.
-- See [provider integration and setup](docs/provider-integration.md) for credential boundaries, provider limitations, and troubleshooting.
+The frontend is a static Vite application and can be deployed to any static hosting provider. No server functions, API credentials, provider integrations, or external catalogue services are required. The workspace and uploaded PDFs remain in each user's browser; this version does not provide accounts or cloud synchronisation.
