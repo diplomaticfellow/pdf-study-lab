@@ -4,7 +4,7 @@ import { convertContentToMarkdown, splitPageBodyFromFooter } from "shamela/conte
 import { getBookFile, getBookInfo } from "turath-sdk";
 import { asRecord, asText, stablePassageId, toPlainText, type ProviderBook, type ProviderName } from "./shared";
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "./shamela-mcp";
-type Request = { method?: string; body?: unknown };
+type Request = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
 function metadataFrom(body: Record<string, unknown>) {
   return { title: asText(body.title), author: asText(body.author), sourceUrl: asText(body.sourceUrl),
