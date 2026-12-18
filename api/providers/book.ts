@@ -61,7 +61,7 @@ async function fetchShamelaBook(id: string, body: Record<string, unknown>): Prom
     return mapPages("shamela", id, { ...book, title: asText(body.title), author: asText(body.author) }, metadataFrom(body));
   }
   const tools = await listShamelaTools();
-  const tool = tools.find(item => /book|page|read/i.test(item.name + " " + (item.description ?? "")));
+  const tool = tools.find(item => /get.?book|book.?info|read.?book|book.?page|get.?page/i.test(item.name + " " + (item.description ?? "")) && !/search/i.test(item.name));
   if (tool) {
     const properties = asRecord(asRecord(tool.inputSchema).properties);
     const args: Record<string, unknown> = {};
