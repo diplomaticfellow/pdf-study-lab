@@ -1,4 +1,6 @@
 import { configure, getBook } from "shamela";
+import { join } from "node:path";
+import { convertContentToMarkdown } from "shamela/content";
 import { getBookFile, getBookInfo } from "turath-sdk";
 import { asRecord, asText, stablePassageId, toPlainText, type ProviderBook, type ProviderName } from "./shared";
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "./shamela-mcp";
@@ -12,15 +14,20 @@ function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: Re
   const root = asRecord(raw);
   const book = asRecord(root.book);
   const source = Object.keys(book).length ? book : root;
+  const meta = asRecord(source.meta);
+  const indexes = asRecord(source.indexes);
+  const headings = Array.isArray(indexes.headings) ? indexes.headings.map(asRecord) : [];
   const rawPages = Array.isArray(source.pages) ? source.pages as unknown[] : Array.isArray(source.parts)
     ? (source.parts as unknown[]).flatMap(part => Array.isArray(asRecord(part).pages) ? asRecord(part).pages as unknown[] : []) : [];
   const passages = rawPages.map((value, index) => {
     const page = asRecord(value);
-    const bodyText = toPlainText(asText(page.content, page.body, page.text));
+    const rawBody = asText(page.content, page.body, page.text);
+    const bodyText = provider === "shamela" ? toPlainText(convertContentToMarkdown(rawBody)) : toPlainText(rawBody);
     const footnotes = toPlainText(asText(page.footnote, page.footnotes));
-    const heading = toPlainText(asText(page.title, page.heading));
     const pageNo = asText(page.page_number, page.page, page.number, page.id);
-    const part = asText(page.part, page.volume);
+    const part = asText(page.part, page.volume, page.vol);
+    const indexedHeadings = headings.filter(item => String(item.page) === pageNo).map(item => "#".repeat(Math.max(2, Math.min(6, Number(item.level) + 1 || 2))) + " " + asText(item.title)).join("\\n");
+    const heading = toPlainText(asText(page.title, page.heading)) || indexedHeadings;
     const label = [part ? `Vol. ${part}` : "", pageNo ? `p. ${pageNo}` : ""].filter(Boolean).join(" · ");
     const text = [label ? `[${label}]` : "", heading, bodyText, footnotes ? `Footnotes:\n${footnotes}` : ""].filter(Boolean).join("\n");
     return text.trim() ? { id: stablePassageId(provider, id, index), text } : null;
@@ -29,8 +36,8 @@ function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: Re
     const content = toPlainText(asText(source.content, source.text));
     if (content) passages.push({ id: stablePassageId(provider, id, 0), text: content });
   }
-  const title = asText(source.title, source.name, metadata.title) || `Untitled ${provider} book ${id}`;
-  const author = asText(source.author, source.authorName, metadata.author);
+  const title = asText(source.title, source.name, meta.name, metadata.title) || `Untitled ${provider} book ${id}`;
+  const author = asText(source.author, source.authorName, meta.author, metadata.author);
   return { provider, providerId: id, title, author, language: /[\u0600-\u06ff]/.test(title + author + (passages[0]?.text ?? "")) ? "ar" : "auto",
     sourceUrl: metadata.sourceUrl || (provider === "shamela" ? `https://shamela.ws/book/${id}` : `https://turath.io/book/${id}`),
     science: metadata.science, edition: metadata.edition, year: metadata.year,
@@ -42,7 +49,8 @@ async function fetchShamelaBook(id: string, body: Record<string, unknown>): Prom
     configure({
       apiKey,
       booksEndpoint: process.env.SHAMELA_API_BOOKS_ENDPOINT || "https://shamela.ws/api/books",
-      masterPatchEndpoint: process.env.SHAMELA_API_MASTER_PATCH_ENDPOINT || "https://shamela.ws/api/master_patch"
+      masterPatchEndpoint: process.env.SHAMELA_API_MASTER_PATCH_ENDPOINT || "https://shamela.ws/api/master_patch",
+      sqlJsWasmUrl: join(process.cwd(), "node_modules/sql.js/dist/sql-wasm.wasm")
     });
     const book = await getBook(Number(id));
     return mapPages("shamela", id, { ...book, title: asText(body.title), author: asText(body.author) }, metadataFrom(body));
