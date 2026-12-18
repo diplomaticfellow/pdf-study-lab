@@ -4,8 +4,8 @@ import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "./shamela-m
 import { search as searchTurath } from "turath-sdk";
 type Request = { method?: string; body?: unknown };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void; setHeader?: (name: string, value: string) => void };
-export function normalizeTurath(value: unknown): ProviderSearchResult[] {
-  return firstArray(value).map((item): ProviderSearchResult | null => {
+export function dedupeResults(results: Array<ProviderSearchResult | null>): ProviderSearchResult[] {\n  const unique = new Map<string, ProviderSearchResult>();\n  for (const item of results) { if (!item) continue; const key = item.provider + ":" + item.providerId; const prior = unique.get(key); unique.set(key, prior ? { ...prior, author: prior.author || item.author, description: prior.description || item.description, category: prior.category || item.category, page: prior.page || item.page } : item); }\n  return [...unique.values()];\n}\nfunction normalizeTurath(value: unknown): ProviderSearchResult[] {
+  return dedupeResults(firstArray(value).map((item): ProviderSearchResult | null => {
     const row = asRecord(item);
     const rawMeta = row.meta;
     let meta = asRecord(rawMeta);
@@ -24,7 +24,7 @@ export function normalizeShamela(value: unknown): ProviderSearchResult[] {
   const root = asRecord(unwrapMcpContent(value));
   const records = firstArray(root).length ? firstArray(root) : firstArray(asRecord(root.result));
   const candidates = records.length ? records : [root];
-  return candidates.map((item): ProviderSearchResult | null => {
+  return dedupeResults(candidates.map((item): ProviderSearchResult | null => {
     const row = asRecord(item);
     const id = asText(row.bookId, row.book_id, row.id, asRecord(row.book).id);
     const title = asText(row.book, row.title, row.bookTitle, asRecord(row.book).title);
