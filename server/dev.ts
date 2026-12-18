@@ -4,7 +4,7 @@ try { process.loadEnvFile(".env.local"); } catch { try { process.loadEnvFile(".e
 const port = Number(process.env.API_PORT || 8787);
 createServer(async (request, response) => {
   const pathname = new URL(request.url || "/", "http://127.0.0.1").pathname;
-  const routes: Record<string, () => Promise<{ default: (req: { method?: string; body?: unknown }, res: { status: (code: number) => any; json: (body: unknown) => void }) => Promise<unknown> | unknown }>> = {
+  const routes: Record<string, () => Promise<{ default: (req: { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> }, res: { status: (code: number) => any; json: (body: unknown) => void }) => Promise<unknown> | unknown }>> = {
     "/api/providers/search": () => import("../api/providers/search.ts"),
     "/api/providers/book": () => import("../api/providers/book.ts"),
     "/api/health": () => import("../api/health.ts")
@@ -17,7 +17,7 @@ createServer(async (request, response) => {
     if (request.method === "POST") for await (const chunk of request) raw += chunk.toString();
     const body = raw ? JSON.parse(raw) : {};
     const handler = (await load()).default;
-    await handler({ method: request.method, body }, {
+    await handler({ method: request.method, body, headers: request.headers }, {
       status(code: number) { response.statusCode = code; return this; },
       json(payload: unknown) { response.setHeader("content-type", "application/json; charset=utf-8"); response.end(JSON.stringify(payload)); }
     });
