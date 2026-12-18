@@ -1,0 +1,11 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/providers/*.ts": {
+      "runtime": "nodejs22.x",
+      "includeFiles": "node_modules/sql.js/dist/sql-wasm.wasm"
+    }
+  }
+}
