@@ -30,7 +30,8 @@ interface PDFAnnotationPanelProps {
  pdfUrl:string; pdfFilename:string; annotations:PDFAnnotation[];
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
  onUpdateAnnotation:(annotationId:string,updates:{text?:string;x?:number;y?:number;w?:number;h?:number;fontSize?:number})=>void;
- onDeleteAnnotation:(annotationId:string)=>void; onUndoAnnotation:()=>void; onClearAnnotations:()=>void; minFrameHeight?:string;\n activeNoteId?:string; onLinkAnnotation?:(annotationId:string,noteId:string|null)=>void;
+ onDeleteAnnotation:(annotationId:string)=>void; onUndoAnnotation:()=>void; onClearAnnotations:()=>void; minFrameHeight?:string;
+ activeNoteId?:string; onLinkAnnotation?:(annotationId:string,noteId:string|null)=>void;
 }
 
 const HIGHLIGHT_COLORS = [
@@ -469,7 +470,8 @@ export function PDFAnnotationPanel({pdfUrl,pdfFilename,annotations,onAddAnnotati
                   </span>
 
                 </div>
-                {activeNoteId&&onLinkAnnotation&&<button type="button" onClick={()=>onLinkAnnotation(annot.id,annot.noteId===activeNoteId?null:activeNoteId)} className={annot.noteId===activeNoteId?"text-[#C28D39] cursor-pointer flex-shrink-0":"text-[#EFE5D2]/50 hover:text-[#C28D39] cursor-pointer flex-shrink-0"} title={annot.noteId===activeNoteId?"Unlink from active note":"Link to active note"}><Link2 size={12}/></button>}\n                <button
+                {activeNoteId&&onLinkAnnotation&&<button type="button" onClick={()=>onLinkAnnotation(annot.id,annot.noteId===activeNoteId?null:activeNoteId)} className={annot.noteId===activeNoteId?"text-[#C28D39] cursor-pointer flex-shrink-0":"text-[#EFE5D2]/50 hover:text-[#C28D39] cursor-pointer flex-shrink-0"} title={annot.noteId===activeNoteId?"Unlink from active note":"Link to active note"}><Link2 size={12}/></button>}
+                <button
                   type="button"
                   onClick={() => onDeleteAnnotation(annot.id)}
                   className="text-[#EFE5D2]/50 hover:text-[#710912] cursor-pointer flex-shrink-0"
