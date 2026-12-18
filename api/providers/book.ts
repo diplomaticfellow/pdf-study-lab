@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { convertContentToMarkdown, splitPageBodyFromFooter } from "shamela/content";
 import { getBookFile, getBookInfo, getPage } from "turath-sdk";
-import { asRecord, asText, stablePassageId, toPlainText, type ProviderBook, type ProviderName } from "../../server/providers/shared.ts";
+import { allowRequest, asRecord, asText, clientKey, stablePassageId, toPlainText, type ProviderBook, type ProviderName } from "../../server/providers/shared.ts";
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "../../server/providers/shamela-mcp.ts";
 type Request = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
@@ -77,6 +77,7 @@ async function fetchShamelaBook(id: string, body: Record<string, unknown>): Prom
 }
 export default async function handler(req: Request, res: Response) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (!allowRequest('book:' + clientKey(req.headers), 40, 60_000)) return res.status(429).json({ error: 'Book import rate limit reached. Wait a minute and continue.' });
   const body = asRecord(req.body);
   const provider = body.provider === "shamela" ? "shamela" : body.provider === "turath" ? "turath" : null;
   const id = asText(body.providerId);
