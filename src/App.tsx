@@ -68,7 +68,7 @@ function App(){
  const passages=selectedBook?.passages??[];
  const visibleNotes=useMemo(()=>data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search))),[data.notes,search]);
  const saveNote=(note:StudyNote)=>setData(d=>({...d,notes:d.notes.some(n=>n.id===note.id)?d.notes.map(n=>n.id===note.id?note:n):[note,...d.notes]}));
- const deleteNote=()=>{if(!activeNote)return;if(!window.confirm("Delete this note permanently from this browser workspace?"))return;setData(d=>({...d,notes:d.notes.filter(n=>n.id!==activeNote.id)}));setSelectedNote("")};
+ const deleteNote=()=>{if(!activeNote)return;if(!window.confirm("Delete this note permanently from this browser workspace?"))return;const cleaned=Object.fromEntries(files.map(file=>{const list=annotationsByFile[file.id]??readAnnotations(file.path);const next=list.map(a=>a.noteId===activeNote.id?{...a,noteId:undefined}:a);if(next.some((a,i)=>a.noteId!==list[i]?.noteId))localStorage.setItem(annotationKey(file.path),JSON.stringify(next));return [file.id,next]}));setAnnotationsByFile(current=>({...current,...cleaned}));setData(d=>({...d,notes:d.notes.filter(n=>n.id!==activeNote.id)}));setSelectedNote("")};
  const createNote=()=>{const n:StudyNote={id:uid(),title:"Untitled note",content:"",createdAt:Date.now(),updatedAt:Date.now(),linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[]};saveNote(n);setSelectedNote(n.id);setMode("study")};
  const updateActive=(patch:Partial<StudyNote>)=>{if(!activeNote)return;saveNote({...activeNote,...patch,updatedAt:Date.now()})};
  const linkPassage=(p:Passage)=>{if(!activeNote)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,p.id]))})};
