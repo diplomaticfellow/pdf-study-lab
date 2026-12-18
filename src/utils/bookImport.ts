@@ -17,7 +17,7 @@ type JsonRecord=Record<string,unknown>;
 const asRecord=(value:unknown):JsonRecord=>value&&typeof value==="object"&&!Array.isArray(value)?value as JsonRecord:{};
 const asString=(value:unknown)=>typeof value==="string"||typeof value==="number"?String(value):"";
 const list=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
-const plainText=(value:string)=>value.includes("<")?new DOMParser().parseFromString(value,"text/html").body.textContent?.replace(/\\s+/g," ").trim()??value:value;
+const plainText=(value:string)=>value.includes("<")?new DOMParser().parseFromString(value,"text/html").body.textContent?.replace(/\s+/g," ").trim()??value:value;
 export function parseBookJson(raw:string,filename:string):ParsedBookImport{
  const root=asRecord(JSON.parse(raw));
  const nested=asRecord(root.book);
