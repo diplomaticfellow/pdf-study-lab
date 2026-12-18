@@ -4,6 +4,7 @@ import { PDFAnnotationPanel } from "./components/PDFAnnotationPanel";
 import type { PDFAnnotation, NewPDFAnnotationInput } from "./components/pdfTypes";
 import pdfManifest from "./pdf-manifest.json";
 import { RichNoteEditor } from "./components/RichNoteEditor";
+import { loadWorkspace, saveWorkspace } from "./utils/workspaceStorage";
 
 type PDFEntry={id:string;path:string;name:string;kind:"pdf"};
 type Passage={id:string;text:string};
@@ -14,11 +15,12 @@ const initialFiles=(pdfManifest as {path:string;name:string}[]).map(x=>({...x,id
 const DATA_KEY="pdf-study-lab:workspace:v1";
 const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
 const uid=()=>crypto.randomUUID();
-function loadData():AppData{try{const raw=localStorage.getItem(DATA_KEY);if(raw)return JSON.parse(raw) as AppData}catch{}return{books:[],notes:[]}}
+
 function normalizeArabic(s:string){return s.normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي")}
 function App(){
  const [files,setFiles]=useState<PDFEntry[]>(initialFiles);
- const [data,setData]=useState<AppData>(()=>loadData());
+ const [data,setData]=useState<AppData>({books:[],notes:[]});
+ const [storageReady,setStorageReady]=useState(false);
  const [selectedSource,setSelectedSource]=useState<string>(initialFiles[0]?.id??"");
  const [selectedNote,setSelectedNote]=useState<string>("");
  const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
@@ -33,7 +35,8 @@ function App(){
  const [localUrls,setLocalUrls]=useState<Record<string,string>>({});
  const [annotationsByFile,setAnnotationsByFile]=useState<Record<string,PDFAnnotation[]>>({});
  const [uploadMessage,setUploadMessage]=useState("");
- useEffect(()=>{localStorage.setItem(DATA_KEY,JSON.stringify(data))},[data]);
+ useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){setData(value);setStorageReady(true)}});return()=>{cancelled=true}},[]);
+ useEffect(()=>{if(storageReady)void saveWorkspace(data)},[data,storageReady]);
  const allBooks=data.books;
  const selectedBook=allBooks.find(b=>b.id===selectedSource);
  const selectedFile=files.find(f=>f.id===selectedSource);
