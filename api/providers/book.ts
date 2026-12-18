@@ -58,7 +58,8 @@ async function fetchShamelaBook(id: string, body: Record<string, unknown>): Prom
       sqlJsWasmUrl: join(process.cwd(), "node_modules/sql.js/dist/sql-wasm.wasm")
     });
     const book = await shamela.getBook(Number(id));
-    return mapPages("shamela", id, { ...book, title: asText(body.title), author: asText(body.author) }, metadataFrom(body));
+    const bookRecord = asRecord(book);
+    return mapPages("shamela", id, { ...bookRecord, title: asText(body.title, bookRecord.title), author: asText(body.author, bookRecord.author) }, metadataFrom(body));
   }
   const tools = await listShamelaTools();
   const tool = tools.find(item => /get.?book|book.?info|read.?book|book.?page|get.?page/i.test(item.name + " " + (item.description ?? "")) && !/search/i.test(item.name));
