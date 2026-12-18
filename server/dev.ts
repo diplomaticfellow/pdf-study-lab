@@ -5,14 +5,15 @@ createServer(async (request, response) => {
   const pathname = new URL(request.url || "/", "http://127.0.0.1").pathname;
   const routes: Record<string, () => Promise<{ default: (req: { method?: string; body?: unknown }, res: { status: (code: number) => any; json: (body: unknown) => void }) => Promise<unknown> | unknown }>> = {
     "/api/providers/search": () => import("../api/providers/search.ts"),
-    "/api/providers/book": () => import("../api/providers/book.ts")
+    "/api/providers/book": () => import("../api/providers/book.ts"),
+    "/api/health": () => import("../api/health.ts")
   };
   const load = routes[pathname];
   if (!load) { response.writeHead(404).end("Not found"); return; }
-  if (request.method !== "POST") { response.writeHead(405).end("Method not allowed"); return; }
+  if (request.method !== "POST" && !(pathname === "/api/health" && request.method === "GET")) { response.writeHead(405).end("Method not allowed"); return; }
   try {
     let raw = "";
-    for await (const chunk of request) raw += chunk.toString();
+    if (request.method === "POST") for await (const chunk of request) raw += chunk.toString();
     const body = raw ? JSON.parse(raw) : {};
     const handler = (await load()).default;
     await handler({ method: request.method, body }, {
