@@ -28,7 +28,7 @@
     "tesseract.js": "^6.0.1",
     "jszip": "^3.10.1",
     "turath-sdk": "^1.1.0",
-    "shamela": "^1.0.0",
+    "shamela": "^1.5.3",
     "sql.js": "^1.13.0"
   },
   "devDependencies": {
