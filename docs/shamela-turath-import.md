@@ -33,3 +33,7 @@ The imported page label is retained in the passage text so that source reference
 ## Rights and provenance
 
 Only import files you are permitted to use. Keep the original source, edition, publisher and provenance metadata when available. A local import does not grant redistribution rights.
+
+## EPUB imports
+
+Study Lab also accepts EPUB 3 files. The importer reads the OPF metadata, follows the spine reading order, and extracts chapter headings and paragraph/list text from each XHTML document. This is a practical interchange route for libraries that offer EPUB export; footnote popups and complex page layout may be flattened into reading-order text.
