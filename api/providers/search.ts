@@ -1,9 +1,9 @@
 import type { ProviderSearchResult } from './shared';
-import { asRecord, asText, firstArray, languageOf, toPlainText } from './shared';
+import { allowRateLimit, asRecord, asText, firstArray, languageOf, requestClientKey, toPlainText } from './shared';
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from './shamela-mcp';
 import { search as searchTurath } from 'turath-sdk';
 
-type Request = { method?: string; body?: unknown };
+type Request = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
 
 export function dedupeResults(results: Array<ProviderSearchResult | null>): ProviderSearchResult[] {
@@ -97,14 +97,14 @@ async function shamelaSearch(query: string): Promise<ProviderSearchResult[]> {
   return normalizeShamela(response);
 }
 
-export default async function handler(req: Request, res: Response) {
+const searchCache = new Map<string, { expiresAt: number; payload: unknown }>();\nexport default async function handler(req: Request, res: Response) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const body = asRecord(req.body);
   const query = asText(body.query);
   if (query.length < 2 || query.length > 240) {
     return res.status(400).json({ error: 'Enter a search query between 2 and 240 characters.' });
   }
-  const [shamela, turath] = await Promise.allSettled([shamelaSearch(query), searchTurath(query)]);
+  const cacheKey = query.normalize('NFKC').trim().toLocaleLowerCase();\n  const cached = searchCache.get(cacheKey);\n  if (cached && cached.expiresAt > Date.now()) return res.status(200).json(cached.payload);\n  const [shamela, turath] = await Promise.allSettled([shamelaSearch(query), searchTurath(query)]);
   const shamelaResults = shamela.status === 'fulfilled' ? shamela.value : [];
   const turathResults = turath.status === 'fulfilled' ? normalizeTurath(turath.value) : [];
   return res.status(200).json({
