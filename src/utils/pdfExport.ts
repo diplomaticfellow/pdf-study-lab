@@ -36,7 +36,7 @@ async function textBoxPngBytes(annotation:Extract<PDFAnnotation,{type:"text"}>,w
   const scale=3,padding=Math.max(0,annotation.padding??0),fontSize=Math.max(5,Math.min(96,annotation.fontSize??14));
   const hasArabic=/[\u0600-\u06FF]/.test(annotation.text);
   const timestamp=annotation.lectureSeconds!==undefined?"L"+(annotation.lessonNumber??"")+" · "+(annotation.lectureTimestampFormatted??""):"";
-  const reference=annotation.referenceNumber??"";
+  const reference=/^\d+$/.test(annotation.referenceNumber??"")?annotation.referenceNumber!:"";
   const sourceCode=annotation.sourceCode??"";
   const top=padding+(timestamp?9:0)+(reference?14:0)+(sourceCode?9:0),contentWidth=Math.max(1,width-padding*2);
   const fontFamily=annotation.fontFamily==="serif"?"Georgia, serif":annotation.fontFamily==="sans"?"Arial, sans-serif":annotation.fontFamily==="arabic"?'Amiri, "Noto Naskh Arabic", serif':hasArabic?'Amiri, "Noto Naskh Arabic", serif':'Arial, "Segoe UI", sans-serif';
