@@ -65,23 +65,3 @@ export function stablePassageId(provider: ProviderName, bookId: string, index: n
   return `${provider}:${bookId}:passage:${index + 1}`;
 }
 
-const requestWindows = new Map<string, { startedAt: number; count: number }>();
-export function allowRateLimit(key: string, maximum: number, windowMs: number): boolean {
-  const now = Date.now();
-  const current = requestWindows.get(key);
-  if (!current || now - current.startedAt >= windowMs) {
-    requestWindows.set(key, { startedAt: now, count: 1 });
-    if (requestWindows.size > 2000) {
-      for (const [entry, value] of requestWindows) if (now - value.startedAt >= windowMs) requestWindows.delete(entry);
-    }
-    return true;
-  }
-  if (current.count >= maximum) return false;
-  current.count += 1;
-  return true;
-}
-export function requestClientKey(headers?: Record<string, string | string[] | undefined>): string {
-  const forwarded = headers?.["x-forwarded-for"];
-  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0];
-  return (first || headers?.["x-real-ip"] || "unknown").toString().trim().slice(0, 80);
-}
