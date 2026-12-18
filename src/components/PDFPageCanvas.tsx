@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Trash2, X } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
-import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol } from "./pdfTypes";
+import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation } from "./pdfTypes";
 import { formatTimestamp } from "./pdfTypes";
 
-export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | PDFRevisionSymbol;
+export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | "pin" | PDFRevisionSymbol;
 interface PDFPageCanvasProps {
  pdfDoc:PDFDocumentProxy; pageNumber:number; containerWidth:number; zoom:number; defaultAspectRatio:number;
  activeTool:PDFToolMode; activeColor:string; activeStars:1|2|3; annotations:PDFAnnotation[];
@@ -12,7 +12,7 @@ interface PDFPageCanvasProps {
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
  onUpdateText:(id:string,updates:Partial<Pick<PDFTextAnnotation,"text"|"x"|"y"|"w"|"h"|"fontSize"|"fontFamily"|"bold"|"italic"|"underline"|"textColor"|"backgroundColor"|"backgroundOpacity"|"textAlign"|"padding">>)=>void;
  onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
- onDeleteAnnotation:(id:string)=>void; onJumpToLectureTimestamp:(lessonNumber:number|undefined,seconds:number)=>void;
+ onDeleteAnnotation:(id:string)=>void; onOpenPin:(noteId:string)=>void; onJumpToLectureTimestamp:(lessonNumber:number|undefined,seconds:number)=>void;
  registerPageElement:(pageNumber:number,el:HTMLDivElement|null)=>void;
 }
 type Point={x:number;y:number};
@@ -29,7 +29,7 @@ function alphaColor(color:string,opacity:number){
 const FONT_STACKS={auto:"inherit",sans:"Arial, sans-serif",serif:"Georgia, serif",arabic:'Amiri, "Noto Naskh Arabic", serif'} as const;
 
 export function PDFPageCanvas(props:PDFPageCanvasProps){
- const {pdfDoc,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
+ const {pdfDoc,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
  const wrapperRef=useRef<HTMLDivElement|null>(null),canvasRef=useRef<HTMLCanvasElement|null>(null),overlayRef=useRef<HTMLDivElement|null>(null);
  const [isNearViewport,setIsNearViewport]=useState(pageNumber<=3);
  const [baseSize,setBaseSize]=useState<{width:number;height:number}|null>(null);
@@ -121,6 +121,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
    const w=Math.min(1,Math.max(.12,rawW)),h=Math.min(1,Math.max(.045,rawH));
    const x=Math.min(Math.min(dragOrigin.x,point.x),1-w),y=Math.min(Math.min(dragOrigin.y,point.y),1-h);
    setDraftText("");setDraftReference("");setLinkLectureTime(false);setDraftTextBox({x,y,w,h});
+  }else if(activeTool==="pin"){
+   onAddAnnotation({type:"pin",page:pageNumber,color:activeColor,x:point.x,y:point.y});
   }else if(activeTool==="tick"||activeTool==="square"||activeTool==="arrow"||activeTool==="star"){
    onAddAnnotation({type:"symbol",page:pageNumber,color:activeColor,x:point.x,y:point.y,symbol:activeTool,stars:activeTool==="star"?activeStars:undefined});
   }
@@ -176,6 +178,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
    {(annotations.some(a=>a.type==="bracket")||previewBracket)&&<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className={"absolute inset-0 w-full h-full "+(activeTool==="select"?"pointer-events-auto":"pointer-events-none")}>{annotations.filter(a=>a.type==="bracket").map(item=>item.type==="bracket"?<g key={item.id} fill="none" stroke={item.color} strokeWidth="2.5" strokeLinecap="square" style={{pointerEvents:activeTool==="select"?"stroke":"none",cursor:"move"}} onPointerDown={event=>startMarkMove(event,item,"rect")}><path d={"M "+(item.x*1000)+" "+(item.y*1000)+" h 14 M "+(item.x*1000)+" "+(item.y*1000)+" v "+(item.h*1000)+" h 14 M "+((item.x+item.w)*1000)+" "+(item.y*1000)+" h -14 M "+((item.x+item.w)*1000)+" "+(item.y*1000)+" v "+(item.h*1000)+" h -14"}/></g>:null)}{previewBracket&&<rect x={previewBracket.x*1000} y={previewBracket.y*1000} width={previewBracket.w*1000} height={previewBracket.h*1000} fill="none" stroke={activeColor} strokeWidth="2" strokeDasharray="4 3"/>}</svg>}
    {previewHighlight&&<div style={{left:previewHighlight.x*100+"%",top:previewHighlight.y*100+"%",width:previewHighlight.w*100+"%",height:previewHighlight.h*100+"%",backgroundColor:activeColor,opacity:.42,position:"absolute",pointerEvents:"none"}}/>}
    {previewTextBox&&<div style={{left:previewTextBox.x*100+"%",top:previewTextBox.y*100+"%",width:previewTextBox.w*100+"%",height:previewTextBox.h*100+"%",border:"1px dashed "+activeColor,position:"absolute",pointerEvents:"none"}}/>}
+   {annotations.filter((item):item is PDFPinAnnotation=>item.type==="pin").map(item=><button key={item.id} type="button" data-annot-ui className="pdf-numbered-pin" style={{left:item.x*100+"%",top:item.y*100+"%",background:item.color}} onClick={event=>{event.stopPropagation();if(item.noteId)onOpenPin(item.noteId)}} title={"Open note "+(item.number??"")+" · page "+pageNumber}>{item.number??"?"}</button>)}
    {symbols.map(item=>item.type==="symbol"?<div key={item.id} data-annot-ui onClick={event=>{event.stopPropagation();setSelectedSymbolId(item.id);setSelectedTextId(null)}} style={{position:"absolute",left:item.x*100+"%",top:item.y*100+"%",transform:"translate(-50%,-50%)",color:item.color,fontSize: item.symbol==="square"?25:22,fontWeight:800,lineHeight:1,cursor:"pointer",textShadow:"0 1px 1px #fff",padding:1}} onPointerDown={event=>startMarkMove(event,item,"point")} title={item.symbol==="tick"?"Must-read / highest-priority revision":item.symbol==="square"?"Very important passage":item.symbol==="arrow"?"Read and revise this passage":(item.stars||1)+"-star importance"}>{item.symbol==="tick"?"✓":item.symbol==="square"?"□":item.symbol==="arrow"?"➜":"★".repeat(item.stars||1)}{selectedSymbolId===item.id&&<button data-annot-control onClick={event=>{event.stopPropagation();onDeleteAnnotation(item.id);setSelectedSymbolId(null)}} title="Delete mark" style={{position:"absolute",left:"100%",top:"-8px",background:"#710912",color:"#fff",border:0,borderRadius:9,fontSize:10,width:18,height:18,cursor:"pointer"}}><X size={10}/></button>}</div>:null)}
    {textBoxes.map(item=>{
     const selected=selectedTextId===item.id,editing=editingTextId===item.id;
