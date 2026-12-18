@@ -38,6 +38,22 @@ export function PDFAnnotationPanel(props:Props){
  const [pdfDoc,setPdfDoc]=useState<PDFDocumentProxy|null>(null),[loadError,setLoadError]=useState<string|null>(null),[isLoadingPdf,setIsLoadingPdf]=useState(true),[isExporting,setIsExporting]=useState(false),[exportError,setExportError]=useState<string|null>(null);
  const [containerWidth,setContainerWidth]=useState(420),[showMarksList,setShowMarksList]=useState(false),[showStudyIndex,setShowStudyIndex]=useState(false),[showRevision,setShowRevision]=useState(false),[showMarkingGuide,setShowMarkingGuide]=useState(false);
  const [revisionLayer,setRevisionLayer]=useState<RevisionLayer>("marked");
+ useEffect(()=>{
+  const onKeyDown=(event:KeyboardEvent)=>{
+   const target=event.target as HTMLElement|null;
+   const editing=!!target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+   if(editing)return;
+   if(event.key==="Escape"){setActiveTool("select");return}
+   if(!(event.ctrlKey||event.metaKey)||event.altKey)return;
+   const key=event.key.toLowerCase();
+   const tools:Record<string,PDFToolMode>={s:"select",t:"text",h:"highlight",u:"underline",b:"bracket","1":"tick","2":"square","3":"arrow","4":"star"};
+   if(key==="z"){event.preventDefault();onUndoAnnotation();return}
+   if(tools[key]){event.preventDefault();setActiveTool(tools[key]!);return}
+  };
+  window.addEventListener("keydown",onKeyDown);
+  return()=>window.removeEventListener("keydown",onKeyDown);
+ },[onUndoAnnotation]);
+
  const [draftCode,setDraftCode]=useState(""),[draftSourceName,setDraftSourceName]=useState(""),[draftSourceColor,setDraftSourceColor]=useState("#24617C"),[sourceKeyError,setSourceKeyError]=useState("");
  const [draftTopic,setDraftTopic]=useState(""),[draftIndexPage,setDraftIndexPage]=useState("1");
  const scrollContainerRef=useRef<HTMLDivElement|null>(null),pageRefs=useRef<Map<number,HTMLDivElement>>(new Map()),pinchStateRef=useRef<{distance:number}|null>(null);
@@ -139,7 +155,7 @@ export function PDFAnnotationPanel(props:Props){
  return <div className="flex flex-col gap-2 h-full min-h-0">
   <div className="bg-[#14100E] border border-[#362822] px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
    <div className="flex items-center gap-1 flex-wrap" role="toolbar" aria-label="Book marking tools">
-    {TOOL_BUTTONS.map(tool=><button key={tool.id} type="button" onClick={()=>setActiveTool(tool.id)} title={tool.label} aria-label={tool.label} className={"inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase border transition-colors "+(activeTool===tool.id?"bg-[#710912] border-[#C28D39] text-[#EFE5D2]":"bg-[#0D0D0D] border-[#362822] text-[#EFE5D2]/75 hover:border-[#C28D39]/60")}>{tool.Icon?<tool.Icon size={11}/>:<strong className="text-sm leading-none">{tool.glyph}</strong>}<span className="hidden 2xl:inline">{tool.id==="select"?"Select":tool.id==="highlight"?"Highlight":tool.id==="underline"?"Underline":tool.id==="bracket"?"Bracket":tool.id==="text"?"Text":tool.id==="star"?"Stars":tool.id}</span></button>)}
+    {TOOL_BUTTONS.map(tool=><button key={tool.id} type="button" onClick={()=>setActiveTool(tool.id)} title={tool.label+" · "+(tool.id==="select"?"Ctrl+S":tool.id==="text"?"Ctrl+T":tool.id==="highlight"?"Ctrl+H":tool.id==="underline"?"Ctrl+U":tool.id==="bracket"?"Ctrl+B":tool.id==="tick"?"Ctrl+1":tool.id==="square"?"Ctrl+2":tool.id==="arrow"?"Ctrl+3":"Ctrl+4")} aria-label={tool.label} className={"inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase border transition-colors "+(activeTool===tool.id?"bg-[#710912] border-[#C28D39] text-[#EFE5D2]":"bg-[#0D0D0D] border-[#362822] text-[#EFE5D2]/75 hover:border-[#C28D39]/60")}>{tool.Icon?<tool.Icon size={11}/>:<strong className="text-sm leading-none">{tool.glyph}</strong>}<span className="hidden 2xl:inline">{tool.id==="select"?"Select":tool.id==="highlight"?"Highlight":tool.id==="underline"?"Underline":tool.id==="bracket"?"Bracket":tool.id==="text"?"Text":tool.id==="star"?"Stars":tool.id}</span></button>)}
     {activeTool==="star"&&<select aria-label="Star priority" value={activeStars} onChange={event=>setActiveStars(Number(event.target.value) as 1|2|3)} className="bg-[#0D0D0D] border border-[#362822] text-[#EFE5D2] text-[10px] px-1 py-1"><option value={1}>★</option><option value={2}>★★</option><option value={3}>★★★</option></select>}
    </div>
    <div className="flex items-center gap-1" aria-label="Mark colour">
