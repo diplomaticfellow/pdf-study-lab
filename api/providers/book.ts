@@ -1,7 +1,7 @@
 
 import { join } from "node:path";
 import { convertContentToMarkdown, splitPageBodyFromFooter } from "shamela/content";
-import { getBookFile, getBookInfo } from "turath-sdk";
+import { getBookFile, getBookInfo, getPage } from "turath-sdk";
 import { asRecord, asText, stablePassageId, toPlainText, type ProviderBook, type ProviderName } from "./shared";
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from "./shamela-mcp";
 type Request = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
@@ -90,12 +90,39 @@ export default async function handler(req: Request, res: Response) {
     else if (provider === "shamela") book = await fetchShamelaBook(id, body);
     else {
       const [file, info] = await Promise.allSettled([getBookFile(Number(id)), getBookInfo(Number(id))]);
-      if (file.status !== "fulfilled") throw file.reason;
       const infoValue = info.status === "fulfilled" ? asRecord(info.value) : {};
-      const fileValue = asRecord(file.value);
+      let fileValue: Record<string, unknown> = {};
+      if (file.status === "fulfilled") fileValue = asRecord(file.value);
+      else {
+        if (info.status !== "fulfilled") throw file.reason;
+        const indexes = asRecord(infoValue.indexes);
+        const generated = asRecord(infoValue.indexes_generated);
+        const pageMap = Array.isArray(indexes.page_map) ? indexes.page_map : Array.isArray(generated.page_map) ? generated.page_map : [];
+        const bounds = Object.values(asRecord(indexes.volume_bounds)).map(value => Array.isArray(value) ? Number(value[1]) || 0 : 0);
+        const pageCount = pageMap.length || Math.max(0, ...bounds);
+        if (!pageCount) throw new Error("Turath has no complete JSON dump and exposes no page index for fallback import.");
+        if (pageCount > 12000) throw new Error("This Turath title exceeds the safe one-session page import limit. Use its original Turath page reader for this unusually large work.");
+        const pages: Record<string, unknown>[] = [];
+        for (let first = 1; first <= pageCount; first += 12) {
+          const batchNumbers = Array.from({ length: Math.min(12, pageCount - first + 1) }, (_, index) => first + index);
+          const batch = await Promise.all(batchNumbers.map(pageNumber => getPage(Number(id), pageNumber)));
+          for (const page of batch) {
+            const meta = asRecord(page.meta);
+            pages.push({
+              page: meta.page,
+              vol: meta.vol,
+              title: Array.isArray(meta.headings) ? meta.headings.join(String.fromCharCode(10)) : "",
+              text: page.text
+            });
+          }
+        }
+        const firstPageMeta = pages.length ? asRecord(pages[0]) : {};
+        fileValue = { ...infoValue, pages, author: asText(body.author, firstPageMeta.author_name) };
+      }
       book = mapPages("turath", id, { ...infoValue, ...fileValue }, metadataFrom({
-        ...body, title: asText(body.title, infoValue.title, asRecord(infoValue.book).title),
-        author: asText(body.author, infoValue.author, asRecord(infoValue.author).name),
+        ...body,
+        title: asText(body.title, asRecord(infoValue.meta).name, infoValue.title),
+        author: asText(body.author, infoValue.author, asRecord(infoValue.meta).author),
         sourceUrl: asText(body.sourceUrl, infoValue.url)
       }));
     }
