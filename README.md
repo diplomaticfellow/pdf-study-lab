@@ -13,7 +13,7 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 - **PDF reader:** retains PDF.js annotations and annotated-PDF export; individual PDF marks can be linked bidirectionally to notes and appear in note PDF exports.
 - **Persistence:** IndexedDB workspace storage with localStorage migration/fallback; PDF annotations remain browser-local.
 - **Backup:** export and restore the workspace as JSON, including PDF annotations, note-to-PDF links and graph layout.
-- **OCR:** browser-side Tesseract OCR for batches of printed Arabic and English page images, with a manual correction step before import.
+- **OCR:** browser-side Tesseract OCR for batches of printed Arabic and English page images and selected page ranges in scanned PDFs, with a manual correction step before import.
 
 ## Run
 
