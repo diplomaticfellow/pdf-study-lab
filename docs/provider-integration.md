@@ -31,7 +31,7 @@ Without a key, Shamela search still works, and each result links back to the ori
 
 ## Local development
 
-Requirements: Node.js 22 or later.
+Requirements: Node.js 24 or later.
 
 ```bash
 npm install
@@ -44,7 +44,7 @@ To run a local production preview, use `npm run build` then `npm run preview`; t
 
 ## Vercel deployment
 
-The included `vercel.json` configures the Vite output and Node 22 API functions. Import the GitHub repository into Vercel and deploy the feature branch as a preview before promoting it to production. Add the three Shamela environment variables above only after Shamela issues the API key. No secrets are needed for Turath.
+The included `vercel.json` configures the Vite output and Node 24 API functions. Import the GitHub repository into Vercel and deploy the feature branch as a preview before promoting it to production. Add the three Shamela environment variables above only after Shamela issues the API key. No secrets are needed for Turath.
 
 ## Data model and source provenance
 
