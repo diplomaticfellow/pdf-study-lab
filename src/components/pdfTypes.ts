@@ -4,6 +4,7 @@ export interface PDFAnnotationMeta {
  color:string;
  noteId?:string;
  sourceKeyId?:string;
+ sourceCode?:string;
  lessonNumber?:number;
  lessonTitle?:string;
  lectureSeconds?:number;
