@@ -51,6 +51,7 @@ export async function listShamelaTools(): Promise<Array<{ name: string; descript
 export function unwrapMcpContent(value: unknown): unknown {
   const record = asRecord(value);
   if (record.isError === true) throw new Error("Shamela MCP tool call failed: " + asText((record.content as unknown[] | undefined)?.map(item => asText(asRecord(item).text)).join(" ")));
+  if (record.structuredContent) return record.structuredContent;
   if (Array.isArray(record.content)) {
     const texts = (record.content as unknown[]).map(item => asText(asRecord(item).text)).filter(Boolean);
     if (texts.length) {
