@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { URL } from "node:url";
+try { process.loadEnvFile(".env.local"); } catch { try { process.loadEnvFile(".env"); } catch { /* local environment variables may be injected by the shell */ } }
 const port = Number(process.env.API_PORT || 8787);
 createServer(async (request, response) => {
   const pathname = new URL(request.url || "/", "http://127.0.0.1").pathname;
