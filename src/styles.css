@@ -45,3 +45,8 @@ button,input,textarea,select{accent-color:var(--gold)}
 .rich-toolbar{background:var(--surface-raised);border-color:var(--espresso)}
 .rich-toolbar button:hover,.rich-toolbar button.tool-active{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
 .tiptap-content mark{background:var(--gold);color:var(--ground)}
+
+.tag-editor-label{display:flex;flex-direction:column;gap:5px;color:var(--gold);font-size:9px;letter-spacing:.13em}
+.tag-editor-input{width:100%;padding:8px 9px;background:var(--ground);border:1px solid var(--espresso);color:var(--parchment);font:11px Arial,sans-serif;letter-spacing:normal;outline:none}
+.tag-editor-input:focus{border-color:var(--gold)}
+.note-row small{display:block;color:var(--muted);font-size:9px;margin:3px 0 0 22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
