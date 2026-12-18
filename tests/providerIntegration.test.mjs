@@ -4,12 +4,14 @@ import { normalizeTurath, normalizeShamela } from "../api/providers/search.ts";
 import { mapPages } from "../api/providers/book.ts";
 
 test("Turath search records use book metadata and provider IDs", () => {
-  const results = normalizeTurath([{ book_id: 147927, author_id: 44, cat_id: 6, meta: { name: "كتاب التوحيد", details: "Printed edition" }, snip: "باب فضل التوحيد" }]);
+  const results = normalizeTurath([{ book_id: 147927, author_id: 44, cat_id: 6, meta: { book_name: "كتاب التوحيد", author_name: "محمد بن عبد الوهاب", page: 1, vol: "1" }, snip: "باب فضل التوحيد" }]);
   assert.equal(results.length, 1);
   assert.equal(results[0].provider, "turath");
   assert.equal(results[0].providerId, "147927");
   assert.equal(results[0].title, "كتاب التوحيد");
   assert.equal(results[0].language, "ar");
+  assert.equal(results[0].author, "محمد بن عبد الوهاب");
+  assert.equal(results[0].page, "1");
   assert.match(results[0].description ?? "", /فضل التوحيد/);
 });
 
