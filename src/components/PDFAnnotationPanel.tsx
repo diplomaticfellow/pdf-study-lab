@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {ExternalLink,Highlighter,Underline,MousePointer,Type,Undo2,Trash2,Download,ChevronLeft,ChevronRight,ZoomIn,ZoomOut,List,Bookmark,BookOpen,PanelTop,Plus,X,Link2} from "lucide-react";
+import {ExternalLink,Highlighter,Underline,MousePointer,Type,Undo2,Trash2,Download,ChevronLeft,ChevronRight,ZoomIn,ZoomOut,List,Bookmark,BookOpen,PanelTop,Plus,X,Link2,MapPin} from "lucide-react";
 import type {PDFDocumentProxy} from "pdfjs-dist/types/src/display/api";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type {NewPDFAnnotationInput,PDFAnnotation,PDFTextAnnotation,PDFStudyMetadata,PDFRevisionSymbol} from "./pdfTypes";
@@ -12,7 +12,7 @@ interface Props{
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
  onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
  onDeleteAnnotation:(id:string)=>void;onUndoAnnotation:()=>void;onClearAnnotations:()=>void;minFrameHeight?:string;
- activeNoteId?:string;onLinkAnnotation?:(id:string,noteId:string|null)=>void;
+ activeNoteId?:string;onLinkAnnotation?:(id:string,noteId:string|null)=>void;onOpenPin:(noteId:string)=>void;
  studyMetadata:PDFStudyMetadata;onStudyMetadataChange:(metadata:PDFStudyMetadata)=>void;
 }
 const COLORS=[{id:"#9A641F",label:"Antique gold"},{id:"#590810",label:"Deep crimson"},{id:"#3F6D48",label:"Forest sage"},{id:"#70442B",label:"Dark umber"},{id:"#24617C",label:"Ink blue"}] as const;
@@ -26,10 +26,11 @@ const TOOL_BUTTONS:{id:PDFToolMode;label:string;glyph:string;Icon?:React.Compone
  {id:"arrow",label:"Arrow · read this passage",glyph:"➜"},
  {id:"star",label:"Star · graded importance",glyph:"★"},
  {id:"text",label:"Free text object",glyph:"",Icon:Type},
+ {id:"pin",label:"Numbered note pin · click page to place",glyph:"",Icon:MapPin},
 ];
 type RevisionLayer="marked"|"symbols"|"ticks"|"memorise"|"folded";
 export function PDFAnnotationPanel(props:Props){
- const {pdfUrl,pdfFilename,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,activeNoteId,onLinkAnnotation,studyMetadata,onStudyMetadataChange}=props;
+ const {pdfUrl,pdfFilename,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,activeNoteId,onLinkAnnotation,onOpenPin,studyMetadata,onStudyMetadataChange}=props;
  const [activeTool,setActiveTool]=useState<PDFToolMode>("select");
  const [activeColor,setActiveColor]=useState("#9A641F");
  const [activeStars,setActiveStars]=useState<1|2|3>(1);
@@ -46,7 +47,7 @@ export function PDFAnnotationPanel(props:Props){
    if(event.key==="Escape"){setActiveTool("select");return}
    if(!(event.ctrlKey||event.metaKey)||event.altKey)return;
    const key=event.key.toLowerCase();
-   const tools:Record<string,PDFToolMode>={s:"select",t:"text",h:"highlight",u:"underline",b:"bracket","1":"tick","2":"square","3":"arrow","4":"star"};
+   const tools:Record<string,PDFToolMode>={s:"select",t:"text",h:"highlight",u:"underline",b:"bracket","1":"tick","2":"square","3":"arrow","4":"star","5":"pin"};
    if(key==="z"){event.preventDefault();onUndoAnnotation();return}
    if(tools[key]){event.preventDefault();setActiveTool(tools[key]!);return}
   };
@@ -158,7 +159,7 @@ export function PDFAnnotationPanel(props:Props){
  return <div className="flex flex-col gap-2 h-full min-h-0">
   <div className="bg-[#14100E] border border-[#362822] px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
    <div className="flex items-center gap-1 flex-wrap" role="toolbar" aria-label="Book marking tools">
-    {TOOL_BUTTONS.map(tool=><button key={tool.id} type="button" onClick={()=>setActiveTool(tool.id)} title={tool.label+" · "+(tool.id==="select"?"Ctrl+S":tool.id==="text"?"Ctrl+T":tool.id==="highlight"?"Ctrl+H":tool.id==="underline"?"Ctrl+U":tool.id==="bracket"?"Ctrl+B":tool.id==="tick"?"Ctrl+1":tool.id==="square"?"Ctrl+2":tool.id==="arrow"?"Ctrl+3":"Ctrl+4")} aria-label={tool.label} className={"inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase border transition-colors "+(activeTool===tool.id?"bg-[#710912] border-[#C28D39] text-[#EFE5D2]":"bg-[#0D0D0D] border-[#362822] text-[#EFE5D2]/75 hover:border-[#C28D39]/60")}>{tool.Icon?<tool.Icon size={11}/>:<strong className="text-sm leading-none">{tool.glyph}</strong>}<span className="hidden 2xl:inline">{tool.id==="select"?"Select":tool.id==="highlight"?"Highlight":tool.id==="underline"?"Underline":tool.id==="bracket"?"Bracket":tool.id==="text"?"Text":tool.id==="star"?"Stars":tool.id}</span></button>)}
+    {TOOL_BUTTONS.map(tool=><button key={tool.id} type="button" onClick={()=>setActiveTool(tool.id)} title={tool.label+" · "+(tool.id==="select"?"Ctrl+S":tool.id==="text"?"Ctrl+T":tool.id==="highlight"?"Ctrl+H":tool.id==="underline"?"Ctrl+U":tool.id==="bracket"?"Ctrl+B":tool.id==="tick"?"Ctrl+1":tool.id==="square"?"Ctrl+2":tool.id==="arrow"?"Ctrl+3":tool.id==="star"?"Ctrl+4":"Ctrl+5")} aria-label={tool.label} className={"inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase border transition-colors "+(activeTool===tool.id?"bg-[#710912] border-[#C28D39] text-[#EFE5D2]":"bg-[#0D0D0D] border-[#362822] text-[#EFE5D2]/75 hover:border-[#C28D39]/60")}>{tool.Icon?<tool.Icon size={11}/>:<strong className="text-sm leading-none">{tool.glyph}</strong>}<span className="hidden 2xl:inline">{tool.id==="select"?"Select":tool.id==="highlight"?"Highlight":tool.id==="underline"?"Underline":tool.id==="bracket"?"Bracket":tool.id==="text"?"Text":tool.id==="star"?"Stars":tool.id==="pin"?"Pin":tool.id}</span></button>)}
     {activeTool==="star"&&<select aria-label="Star priority" value={activeStars} onChange={event=>setActiveStars(Number(event.target.value) as 1|2|3)} className="bg-[#0D0D0D] border border-[#362822] text-[#EFE5D2] text-[10px] px-1 py-1"><option value={1}>★</option><option value={2}>★★</option><option value={3}>★★★</option></select>}
    </div>
    <div className="flex items-center gap-1" aria-label="Mark colour">
@@ -202,7 +203,7 @@ export function PDFAnnotationPanel(props:Props){
   <div ref={scrollContainerRef} className="flex-1 bg-[#1b1613] border border-[#362822] overflow-y-auto overflow-x-auto editorial-scroll p-3 space-y-4" style={{...(minFrameHeight?{minHeight:minFrameHeight}:{}),touchAction:"pan-x pan-y"}}>
    {isLoadingPdf&&<div className="h-full min-h-[240px] flex items-center justify-center text-sm text-[#EFE5D2]/70">Rendering PDF pages…</div>}
    {loadError&&<div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center p-4 gap-2"><p className="text-xs text-[#C28D39]">{loadError}</p><a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-[#EFE5D2] underline">Open PDF directly <ExternalLink size={11}/></a></div>}
-   {pdfDoc&&Array.from({length:numPages},(_,index)=>index+1).map(page=><PDFPageCanvas key={pdfFilename+"-"+page} pdfDoc={pdfDoc} pageNumber={page} containerWidth={containerWidth} zoom={zoom} defaultAspectRatio={defaultAspectRatio} activeTool={activeTool} activeColor={selectedSourceKey?.color??activeColor} activeStars={activeStars} annotations={annotations.filter(a=>a.page===page)} currentLessonNumber={0} currentLessonTitle="" liveSeconds={0} playerReady={false} bookmarked={bookmarkedPages.has(page)} onAddAnnotation={addMark} onUpdateText={onUpdateAnnotation} onUpdateAnnotation={onUpdateAnnotation} onDeleteAnnotation={onDeleteAnnotation} onJumpToLectureTimestamp={()=>{}} registerPageElement={registerPageElement}/>)}
+   {pdfDoc&&Array.from({length:numPages},(_,index)=>index+1).map(page=><PDFPageCanvas key={pdfFilename+"-"+page} pdfDoc={pdfDoc} pageNumber={page} containerWidth={containerWidth} zoom={zoom} defaultAspectRatio={defaultAspectRatio} activeTool={activeTool} activeColor={selectedSourceKey?.color??activeColor} activeStars={activeStars} annotations={annotations.filter(a=>a.page===page)} currentLessonNumber={0} currentLessonTitle="" liveSeconds={0} playerReady={false} bookmarked={bookmarkedPages.has(page)} onAddAnnotation={addMark} onUpdateText={onUpdateAnnotation} onUpdateAnnotation={onUpdateAnnotation} onDeleteAnnotation={onDeleteAnnotation} onOpenPin={onOpenPin} onJumpToLectureTimestamp={()=>{}} registerPageElement={registerPageElement}/>)}
   </div>
   <div className="flex items-center justify-between bg-[#14100E] border border-[#362822] px-3 py-2 gap-2 flex-shrink-0"><span className="text-xs text-[#EFE5D2]/70 truncate">PDF · {pdfFilename} · {annotations.length} annotations · {safeMetadata.bookmarks.length} folded pages</span><a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-[#C28D39] hover:text-[#EFE5D2] flex-shrink-0">Open PDF <ExternalLink size={12}/></a></div>
  </div>;
