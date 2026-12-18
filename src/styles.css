@@ -126,3 +126,6 @@ button,input,textarea,select{accent-color:var(--gold)}
 @media(max-width:620px){.provider-catalog .global-search{flex-wrap:wrap}.provider-catalog .global-search input{flex-basis:calc(100% - 40px)}.provider-catalog .global-search button{width:100%;justify-content:center}.provider-result{align-items:flex-start;flex-direction:column}.provider-result>.primary-action{width:100%;justify-content:center}}
 
 .source-origin{display:inline-block;margin:7px 0 12px;color:var(--gold);font-size:10px;text-decoration:none}.source-origin:hover{text-decoration:underline}
+
+.upload-status{margin:0 24px 12px auto;max-width:560px;padding:8px 12px;border:1px solid var(--border,#d8d0c4);border-radius:8px;color:var(--muted,#746b60);font-size:12px;background:var(--panel,#fff)}
+.upload-button input[type=file]{display:none}
