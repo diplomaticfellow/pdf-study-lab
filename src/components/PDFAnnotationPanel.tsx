@@ -20,6 +20,7 @@ const TOOL_BUTTONS:{id:PDFToolMode;label:string;glyph:string;Icon?:React.Compone
  {id:"select",label:"Select / move",glyph:"",Icon:MousePointer},
  {id:"highlight",label:"Highlight passage",glyph:"",Icon:Highlighter},
  {id:"underline",label:"Underline passage",glyph:"",Icon:Underline},
+ {id:"bracket",label:"Bracket passage",glyph:"⟦ ⟧"},
  {id:"tick",label:"Tick · must remember",glyph:"✓"},
  {id:"square",label:"Square · very important",glyph:"□"},
  {id:"arrow",label:"Arrow · read this passage",glyph:"➜"},
@@ -119,7 +120,7 @@ export function PDFAnnotationPanel(props:Props){
  const revisionPages=()=>{
   const pages=new Set<number>();
   if(revisionLayer==="marked")annotations.forEach(a=>pages.add(a.page));
-  if(revisionLayer==="symbols")annotations.filter(a=>a.type==="symbol").forEach(a=>pages.add(a.page));
+  if(revisionLayer==="symbols")annotations.filter(a=>a.type==="symbol"||a.type==="bracket").forEach(a=>pages.add(a.page));
   if(revisionLayer==="ticks")annotations.filter(a=>a.type==="symbol"&&a.symbol==="tick").forEach(a=>pages.add(a.page));
   if(revisionLayer==="folded")safeMetadata.bookmarks.filter(page=>annotations.some(a=>a.page===page&&a.type==="symbol"&&a.symbol==="tick")).forEach(page=>pages.add(page));
   return Array.from(pages).sort((a,b)=>a-b);
@@ -129,13 +130,14 @@ export function PDFAnnotationPanel(props:Props){
   const key=safeMetadata.sourceKeys.find(source=>source.id===item.sourceKeyId);
   if(item.type==="text")return item.text;
   if(item.type==="symbol")return item.symbol==="star"?"★".repeat(item.stars||1):item.symbol==="tick"?"✓":item.symbol==="square"?"□":"➜";
+  if(item.type==="bracket")return "Bracketed passage";
   return item.type==="highlight"?"Highlighted passage":"Underlined passage";
  };
 
  return <div className="flex flex-col gap-2 h-full min-h-0">
   <div className="bg-[#14100E] border border-[#362822] px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
    <div className="flex items-center gap-1 flex-wrap" role="toolbar" aria-label="Book marking tools">
-    {TOOL_BUTTONS.map(tool=><button key={tool.id} type="button" onClick={()=>setActiveTool(tool.id)} title={tool.label} aria-label={tool.label} className={"inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase border transition-colors "+(activeTool===tool.id?"bg-[#710912] border-[#C28D39] text-[#EFE5D2]":"bg-[#0D0D0D] border-[#362822] text-[#EFE5D2]/75 hover:border-[#C28D39]/60")}>{tool.Icon?<tool.Icon size={11}/>:<strong className="text-sm leading-none">{tool.glyph}</strong>}<span className="hidden 2xl:inline">{tool.id==="select"?"Select":tool.id==="highlight"?"Highlight":tool.id==="underline"?"Underline":tool.id==="text"?"Text":tool.id==="star"?"Stars":tool.id}</span></button>)}
+    {TOOL_BUTTONS.map(tool=><button key={tool.id} type="button" onClick={()=>setActiveTool(tool.id)} title={tool.label} aria-label={tool.label} className={"inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase border transition-colors "+(activeTool===tool.id?"bg-[#710912] border-[#C28D39] text-[#EFE5D2]":"bg-[#0D0D0D] border-[#362822] text-[#EFE5D2]/75 hover:border-[#C28D39]/60")}>{tool.Icon?<tool.Icon size={11}/>:<strong className="text-sm leading-none">{tool.glyph}</strong>}<span className="hidden 2xl:inline">{tool.id==="select"?"Select":tool.id==="highlight"?"Highlight":tool.id==="underline"?"Underline":tool.id==="bracket"?"Bracket":tool.id==="text"?"Text":tool.id==="star"?"Stars":tool.id}</span></button>)}
     {activeTool==="star"&&<select aria-label="Star priority" value={activeStars} onChange={event=>setActiveStars(Number(event.target.value) as 1|2|3)} className="bg-[#0D0D0D] border border-[#362822] text-[#EFE5D2] text-[10px] px-1 py-1"><option value={1}>★</option><option value={2}>★★</option><option value={3}>★★★</option></select>}
    </div>
    <div className="flex items-center gap-1" aria-label="Mark colour">
