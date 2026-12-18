@@ -1,6 +1,6 @@
-import type { ProviderSearchResult } from './shared.ts';
-import { asRecord, asText, firstArray, languageOf, toPlainText } from './shared.ts';
-import { callShamelaTool, listShamelaTools, unwrapMcpContent } from './shamela-mcp.ts';
+import type { ProviderSearchResult } from '../../server/providers/shared.ts';
+import { asRecord, asText, firstArray, languageOf, toPlainText } from '../../server/providers/shared.ts';
+import { callShamelaTool, listShamelaTools, unwrapMcpContent } from '../../server/providers/shamela-mcp.ts';
 import { search as searchTurath } from 'turath-sdk';
 
 type Request = { method?: string; body?: unknown };
