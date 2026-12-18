@@ -5,7 +5,7 @@ import { search as searchTurath } from "turath-sdk";
 type Request = { method?: string; body?: unknown };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void; setHeader?: (name: string, value: string) => void };
 function normalizeTurath(value: unknown): ProviderSearchResult[] {
-  return firstArray(value).map(item => {
+  return firstArray(value).map((item): ProviderSearchResult | null => {
     const row = asRecord(item);
     const rawMeta = row.meta;
     let meta = asRecord(rawMeta);
@@ -18,13 +18,13 @@ function normalizeTurath(value: unknown): ProviderSearchResult[] {
       sourceUrl: asText(row.url, row.sourceUrl) || `https://turath.io/book/${id}`,
       description: toPlainText(asText(row.snippet, row.text, row.content, row.excerpt)).slice(0, 420),
       category: asText(row.category, meta.category, meta.cat_id, asRecord(row.category).name), edition: asText(row.edition, meta.details), year: asText(row.year) };
-  }).filter((item): item is ProviderSearchResult => Boolean(item));
+  }).filter((item): item is ProviderSearchResult => item !== null);
 }
 function normalizeShamela(value: unknown): ProviderSearchResult[] {
   const root = asRecord(unwrapMcpContent(value));
   const records = firstArray(root).length ? firstArray(root) : firstArray(asRecord(root.result));
   const candidates = records.length ? records : [root];
-  return candidates.map(item => {
+  return candidates.map((item): ProviderSearchResult | null => {
     const row = asRecord(item);
     const id = asText(row.bookId, row.book_id, row.id, asRecord(row.book).id);
     const title = asText(row.book, row.title, row.bookTitle, asRecord(row.book).title);
