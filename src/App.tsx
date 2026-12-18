@@ -20,7 +20,7 @@ const DATA_KEY="pdf-study-lab:workspace:v1";
 const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
 const uid=()=>crypto.randomUUID();
 
-function normalizeArabic(s:string){return s.normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي")}
+function normalizeArabic(s:string){return s.normalize("NFKC").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/\u0640/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ک/g,"ك").replace(/ی/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim()}
 function App(){
  const [files,setFiles]=useState<PDFEntry[]>(initialFiles);
  const [data,setData]=useState<AppData>({books:[],notes:[]});
