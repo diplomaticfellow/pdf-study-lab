@@ -124,3 +124,5 @@ button,input,textarea,select{accent-color:var(--gold)}
 .provider-pill{padding:3px 6px;background:var(--espresso);border:1px solid var(--gold);color:var(--gold);font-size:8px;letter-spacing:.12em}
 .provider-result>.primary-action{flex:none;white-space:nowrap}
 @media(max-width:620px){.provider-catalog .global-search{flex-wrap:wrap}.provider-catalog .global-search input{flex-basis:calc(100% - 40px)}.provider-catalog .global-search button{width:100%;justify-content:center}.provider-result{align-items:flex-start;flex-direction:column}.provider-result>.primary-action{width:100%;justify-content:center}}
+
+.source-origin{display:inline-block;margin:7px 0 12px;color:var(--gold);font-size:10px;text-decoration:none}.source-origin:hover{text-decoration:underline}
