@@ -106,3 +106,21 @@ button,input,textarea,select{accent-color:var(--gold)}
 .ocr-range{display:flex;gap:8px}
 .ocr-range label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:10px}
 .ocr-range input{width:64px;padding:6px;background:var(--ground);border:1px solid var(--espresso);color:var(--parchment);font-size:10px}
+
+/* Provider catalogue */
+.provider-catalog .global-search{max-width:980px;gap:10px}
+.provider-catalog .global-search input{min-width:0}
+.provider-status{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0 18px}
+.provider-status span{display:inline-flex;align-items:center;gap:7px;padding:7px 9px;background:var(--surface);border:1px solid var(--espresso);color:var(--muted);font-size:10px}
+.provider-status i{width:7px;height:7px;border-radius:50%;background:#8b795e}
+.provider-status .provider-online i{background:#6b9b71}
+.catalog-message{max-width:900px;padding:10px 12px;border-left:2px solid var(--gold);background:var(--surface);color:var(--muted);font-size:11px;line-height:1.6}
+.provider-result{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:15px 16px;background:var(--surface);border:1px solid var(--espresso)}
+.provider-result-copy{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.provider-result-copy>strong{font:18px Georgia,serif;color:var(--parchment);line-height:1.5}
+.provider-result-copy>small,.provider-result-copy>p{font-size:11px;color:var(--muted);line-height:1.6;margin:0}
+.provider-result-copy>a{font-size:10px;color:var(--gold);text-decoration:none}
+.provider-result-copy>a:hover{text-decoration:underline}
+.provider-pill{padding:3px 6px;background:var(--espresso);border:1px solid var(--gold);color:var(--gold);font-size:8px;letter-spacing:.12em}
+.provider-result>.primary-action{flex:none;white-space:nowrap}
+@media(max-width:620px){.provider-catalog .global-search{flex-wrap:wrap}.provider-catalog .global-search input{flex-basis:calc(100% - 40px)}.provider-catalog .global-search button{width:100%;justify-content:center}.provider-result{align-items:flex-start;flex-direction:column}.provider-result>.primary-action{width:100%;justify-content:center}}
