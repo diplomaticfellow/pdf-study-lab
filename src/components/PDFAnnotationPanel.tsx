@@ -122,7 +122,7 @@ export function PDFAnnotationPanel(props:Props){
   if(revisionLayer==="marked")annotations.forEach(a=>pages.add(a.page));
   if(revisionLayer==="symbols")annotations.filter(a=>a.type==="symbol"||a.type==="bracket").forEach(a=>pages.add(a.page));
   if(revisionLayer==="ticks")annotations.filter(a=>a.type==="symbol"&&a.symbol==="tick").forEach(a=>pages.add(a.page));
-  if(revisionLayer==="folded")safeMetadata.bookmarks.filter(page=>annotations.some(a=>a.page===page&&a.type==="symbol"&&a.symbol==="tick")).forEach(page=>pages.add(page));
+  if(revisionLayer==="folded")safeMetadata.bookmarks.forEach(page=>pages.add(page));
   return Array.from(pages).sort((a,b)=>a-b);
  };
  const pagesForLayer=revisionPages();
