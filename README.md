@@ -38,8 +38,8 @@ See [Shamela and Turath import notes](docs/shamela-turath-import.md) for the sup
 
 ## Provider integration and deployment
 
-- Run `npm run dev` to start Vite and the local Node 22 API server together. Provider routes are proxied under `/api/providers`.
-- The project includes Vercel configuration for the static Vite build and Node 22 provider functions. Deploy the repository to Vercel to enable the same API routes in production.
+- Run `npm run dev` to start Vite and the local Node 24 API server together. Provider routes are proxied under `/api/providers`.
+- The project includes Vercel configuration for the static Vite build and Node 24 provider functions. Deploy the repository to Vercel to enable the same API routes in production.
 - Turath search and full JSON book-file retrieval use the public `turath-sdk` package. Full JSON exports are not available for every Turath title; the importer reports a retrieval failure rather than saving a metadata-only record as a complete book.
 - Shamela search uses the official read-only MCP server at `https://mcp.shamela.ws` and does not require a key. Full-book import requires a Shamela API key. Add `SHAMELA_API_KEY`, `SHAMELA_API_BOOKS_ENDPOINT`, and `SHAMELA_API_MASTER_PATCH_ENDPOINT` as server-side environment variables in the hosting provider. Never add credentials to the frontend or commit them to Git.
 - See [provider integration and setup](docs/provider-integration.md) for credential boundaries, provider limitations, and troubleshooting.
