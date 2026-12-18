@@ -47,7 +47,7 @@ The mark itself is a navigation and revision instruction. Do not mark everything
 
 Choose **Text** and drag a small area where the note should sit. A saved text object is transparent by default and has no permanent border. Select it to reveal its formatting controls:
 
-- Move it by dragging; resize it from any of its eight handles.
+- Move it by dragging; resize it from any of its eight handles. In Select mode, revision symbols, highlights, underlines, and brackets can also be repositioned by dragging.
 - Change font family, font size, text colour, bold, italic, underline, alignment, and optional background.
 - Reduce the font down to 6 px for a compact margin note, or enlarge it for a longer note.
 - Add a reference number so the note can correspond to a numbered mark or passage.
