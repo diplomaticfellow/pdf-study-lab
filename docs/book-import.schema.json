@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Study Lab book import",
+  "type": "object",
+  "required": ["title", "passages"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "author": { "type": "string" },
+    "language": { "enum": ["ar", "en"] },
+    "source": { "type": "string", "description": "For example: user-import, shamela, or turath." },
+    "science": { "type": "string" },
+    "subScience": { "type": "string" },
+    "stage": { "type": "string" },
+    "edition": { "type": "string" },
+    "publisher": { "type": "string" },
+    "year": { "type": ["string", "integer"] },
+    "volume": { "type": "string" },
+    "sourceUrl": { "type": "string", "format": "uri" },
+    "passages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": true
+}
