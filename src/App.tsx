@@ -3,11 +3,13 @@ import { BookOpen, FileText, Upload, Search, Network, NotebookPen, Plus, Link2, 
 import { PDFAnnotationPanel } from "./components/PDFAnnotationPanel";
 import type { PDFAnnotation, NewPDFAnnotationInput } from "./components/pdfTypes";
 import pdfManifest from "./pdf-manifest.json";
-import { RichNoteEditor } from "./components/RichNoteEditor";\nimport { ImageOcrImport } from "./components/ImageOcrImport";
+import { RichNoteEditor } from "./components/RichNoteEditor";
+import { ImageOcrImport } from "./components/ImageOcrImport";
 import { loadWorkspace, saveWorkspace } from "./utils/workspaceStorage";
 
 type PDFEntry={id:string;path:string;name:string;kind:"pdf"};
-type Passage={id:string;text:string};\ntype PassageAnchor={passageId:string;start:number;end:number;quote:string};
+type Passage={id:string;text:string};
+type PassageAnchor={passageId:string;start:number;end:number;quote:string};
 type TextBook={id:string;title:string;author:string;language:"ar"|"en";source:string;passages:Passage[];kind:"text"};
 type StudyNote={id:string;title:string;content:string;createdAt:number;updatedAt:number;linkedPassages:string[];passageAnchors?:PassageAnchor[];links:string[];tags:string[]};
 type AppData={books:TextBook[];notes:StudyNote[]};
@@ -22,7 +24,8 @@ function App(){
  const [data,setData]=useState<AppData>({books:[],notes:[]});
  const [storageReady,setStorageReady]=useState(false);
  const [selectedSource,setSelectedSource]=useState<string>(initialFiles[0]?.id??"");
- const [selectedNote,setSelectedNote]=useState<string>("");\n const [selectedAnchor,setSelectedAnchor]=useState<PassageAnchor|null>(null);
+ const [selectedNote,setSelectedNote]=useState<string>("");
+ const [selectedAnchor,setSelectedAnchor]=useState<PassageAnchor|null>(null);
  const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
  const [search,setSearch]=useState("");
  const [draftTitle,setDraftTitle]=useState("");
@@ -46,8 +49,11 @@ function App(){
  const saveNote=(note:StudyNote)=>setData(d=>({...d,notes:d.notes.some(n=>n.id===note.id)?d.notes.map(n=>n.id===note.id?note:n):[note,...d.notes]}));
  const createNote=()=>{const n:StudyNote={id:uid(),title:"Untitled note",content:"",createdAt:Date.now(),updatedAt:Date.now(),linkedPassages:[],links:[],tags:[]};saveNote(n);setSelectedNote(n.id);setMode("study")};
  const updateActive=(patch:Partial<StudyNote>)=>{if(!activeNote)return;saveNote({...activeNote,...patch,updatedAt:Date.now()})};
- const linkPassage=(p:Passage)=>{if(!activeNote)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,p.id]))})};\n const capturePassageSelection=(event:React.MouseEvent<HTMLParagraphElement>,p:Passage)=>{const selection=window.getSelection();if(!selection||selection.isCollapsed||!selection.toString().trim())return;const range=selection.getRangeAt(0);if(!event.currentTarget.contains(range.commonAncestorContainer))return;const before=range.cloneRange();before.selectNodeContents(event.currentTarget);before.setEnd(range.startContainer,range.startOffset);const start=before.toString().length;const quote=selection.toString();setSelectedAnchor({passageId:p.id,start,end:start+quote.length,quote})};\n const linkSelectedQuote=()=>{if(!activeNote||!selectedAnchor)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,selectedAnchor.passageId])),passageAnchors:[...(activeNote.passageAnchors??[]).filter(a=>a.passageId!==selectedAnchor.passageId||a.start!==selectedAnchor.start),selectedAnchor]});setSelectedAnchor(null);window.getSelection()?.removeAllRanges()};
- const loadTextFile=async(file:File)=>{const raw=await file.text();if(file.name.toLowerCase().endsWith(".json")){try{const parsed=JSON.parse(raw) as {title?:string;author?:string;language?:string;passages?:Array<string|{text?:string}>;content?:string};setImportTitle(parsed.title??file.name.replace(/\\.[^.]+$/,""));setImportAuthor(parsed.author??"");const text=Array.isArray(parsed.passages)?parsed.passages.map(p=>typeof p==="string"?p:p.text??"").filter(Boolean).join("\\n\\n"):parsed.content??raw;setImportText(text);return}catch{}}setImportTitle(current=>current||file.name.replace(/\\.[^.]+$/,""));setImportText(raw)};\n const importBook=()=>{if(!importTitle.trim()||!importText.trim())return;const book:TextBook={id:uid(),title:importTitle.trim(),author:importAuthor.trim(),language:/[\u0600-\u06FF]/.test(importText)?"ar":"en",source:"user-import",kind:"text",passages:importText.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(text=>({id:uid(),text}))};setData(d=>({...d,books:[book,...d.books]}));setSelectedSource(book.id);setImportTitle("");setImportAuthor("");setImportText("");setShowImporter(false);setMode("study")};
+ const linkPassage=(p:Passage)=>{if(!activeNote)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,p.id]))})};
+ const capturePassageSelection=(event:React.MouseEvent<HTMLParagraphElement>,p:Passage)=>{const selection=window.getSelection();if(!selection||selection.isCollapsed||!selection.toString().trim())return;const range=selection.getRangeAt(0);if(!event.currentTarget.contains(range.commonAncestorContainer))return;const before=range.cloneRange();before.selectNodeContents(event.currentTarget);before.setEnd(range.startContainer,range.startOffset);const start=before.toString().length;const quote=selection.toString();setSelectedAnchor({passageId:p.id,start,end:start+quote.length,quote})};
+ const linkSelectedQuote=()=>{if(!activeNote||!selectedAnchor)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,selectedAnchor.passageId])),passageAnchors:[...(activeNote.passageAnchors??[]).filter(a=>a.passageId!==selectedAnchor.passageId||a.start!==selectedAnchor.start),selectedAnchor]});setSelectedAnchor(null);window.getSelection()?.removeAllRanges()};
+ const loadTextFile=async(file:File)=>{const raw=await file.text();if(file.name.toLowerCase().endsWith(".json")){try{const parsed=JSON.parse(raw) as {title?:string;author?:string;language?:string;passages?:Array<string|{text?:string}>;content?:string};setImportTitle(parsed.title??file.name.replace(/\.[^.]+$/,""));setImportAuthor(parsed.author??"");const text=Array.isArray(parsed.passages)?parsed.passages.map(p=>typeof p==="string"?p:p.text??"").filter(Boolean).join("\n\n"):parsed.content??raw;setImportText(text);return}catch{}}setImportTitle(current=>current||file.name.replace(/\.[^.]+$/,""));setImportText(raw)};
+ const importBook=()=>{if(!importTitle.trim()||!importText.trim())return;const book:TextBook={id:uid(),title:importTitle.trim(),author:importAuthor.trim(),language:/[\u0600-\u06FF]/.test(importText)?"ar":"en",source:"user-import",kind:"text",passages:importText.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(text=>({id:uid(),text}))};setData(d=>({...d,books:[book,...d.books]}));setSelectedSource(book.id);setImportTitle("");setImportAuthor("");setImportText("");setShowImporter(false);setMode("study")};
  const upload=(event:React.ChangeEvent<HTMLInputElement>)=>{const picked=Array.from(event.target.files??[]).filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));if(!picked.length)return;const additions=picked.map(file=>({id:"local:"+uid(),path:"local:"+uid(),name:file.name,kind:"pdf" as const,url:URL.createObjectURL(file)}));setFiles(c=>[...c,...additions.map(({url,...f})=>f)]);setLocalUrls(c=>({...c,...Object.fromEntries(additions.map(f=>[f.id,f.url]))}));setSelectedSource(additions[0]!.id);setUploadMessage("Local PDF uploads are temporary. Add permanent PDFs under public/pdfs.");};
  const annotations=annotationsByFile[selectedSource]??[];
  const readAnnotations=(path:string)=>{try{return JSON.parse(localStorage.getItem(annotationKey(path))||"[]") as PDFAnnotation[]}catch{return []}};
@@ -57,7 +63,9 @@ function App(){
  const updateAnnotation=(id:string,patch:{text?:string;x?:number;y?:number;w?:number;h?:number;fontSize?:number})=>saveAnnotations(annotations.map(a=>a.id===id?{...a,...patch,updatedAt:Date.now()} as PDFAnnotation:a));
  const deleteAnnotation=(id:string)=>saveAnnotations(annotations.filter(a=>a.id!==id));
  const noteLinks=(note:StudyNote)=>{const wiki=Array.from(note.content.matchAll(/\[\[([^\]]+)\]\]/g)).map(m=>m[1]!.trim());return data.notes.filter(n=>n.id!==note.id&&(note.links.includes(n.id)||wiki.some(w=>w.toLowerCase()===n.title.toLowerCase())))};
- const backlinks=(note:StudyNote)=>data.notes.filter(n=>n.id!==note.id&&noteLinks(n).some(target=>target.id===note.id));\n const stableNoteNumber=(note:StudyNote)=>[...data.notes].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)).findIndex(n=>n.id===note.id)+1;\n const graphNodes=data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search)));
+ const backlinks=(note:StudyNote)=>data.notes.filter(n=>n.id!==note.id&&noteLinks(n).some(target=>target.id===note.id));
+ const stableNoteNumber=(note:StudyNote)=>[...data.notes].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)).findIndex(n=>n.id===note.id)+1;
+ const graphNodes=data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search)));
  const graphEdges=graphNodes.flatMap(n=>noteLinks(n).filter(target=>n.id<target.id).map(target=>({a:n.id,b:target.id})));
  const exportNotes=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="study-lab-backup.json";a.click();URL.revokeObjectURL(url)};
  return <main className="app-shell knowledge-shell">
