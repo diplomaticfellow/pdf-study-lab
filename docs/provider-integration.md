@@ -35,6 +35,7 @@ Requirements: Node.js 24 or later.
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
