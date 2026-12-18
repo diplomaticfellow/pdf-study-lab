@@ -10,7 +10,7 @@ import {PDFPageCanvas,type PDFToolMode} from "./PDFPageCanvas";
 interface Props{
  pdfUrl:string;pdfFilename:string;annotations:PDFAnnotation[];
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
- onUpdateAnnotation:(id:string,updates:Partial<PDFTextAnnotation>)=>void;
+ onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
  onDeleteAnnotation:(id:string)=>void;onUndoAnnotation:()=>void;onClearAnnotations:()=>void;minFrameHeight?:string;
  activeNoteId?:string;onLinkAnnotation?:(id:string,noteId:string|null)=>void;
  studyMetadata:PDFStudyMetadata;onStudyMetadataChange:(metadata:PDFStudyMetadata)=>void;
@@ -202,7 +202,7 @@ export function PDFAnnotationPanel(props:Props){
   <div ref={scrollContainerRef} className="flex-1 bg-[#1b1613] border border-[#362822] overflow-y-auto overflow-x-auto editorial-scroll p-3 space-y-4" style={{...(minFrameHeight?{minHeight:minFrameHeight}:{}),touchAction:"pan-x pan-y"}}>
    {isLoadingPdf&&<div className="h-full min-h-[240px] flex items-center justify-center text-sm text-[#EFE5D2]/70">Rendering PDF pages…</div>}
    {loadError&&<div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center p-4 gap-2"><p className="text-xs text-[#C28D39]">{loadError}</p><a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-[#EFE5D2] underline">Open PDF directly <ExternalLink size={11}/></a></div>}
-   {pdfDoc&&Array.from({length:numPages},(_,index)=>index+1).map(page=><PDFPageCanvas key={pdfFilename+"-"+page} pdfDoc={pdfDoc} pageNumber={page} containerWidth={containerWidth} zoom={zoom} defaultAspectRatio={defaultAspectRatio} activeTool={activeTool} activeColor={selectedSourceKey?.color??activeColor} activeStars={activeStars} annotations={annotations.filter(a=>a.page===page)} currentLessonNumber={0} currentLessonTitle="" liveSeconds={0} playerReady={false} bookmarked={bookmarkedPages.has(page)} onAddAnnotation={addMark} onUpdateText={onUpdateAnnotation} onDeleteAnnotation={onDeleteAnnotation} onJumpToLectureTimestamp={()=>{}} registerPageElement={registerPageElement}/>)}
+   {pdfDoc&&Array.from({length:numPages},(_,index)=>index+1).map(page=><PDFPageCanvas key={pdfFilename+"-"+page} pdfDoc={pdfDoc} pageNumber={page} containerWidth={containerWidth} zoom={zoom} defaultAspectRatio={defaultAspectRatio} activeTool={activeTool} activeColor={selectedSourceKey?.color??activeColor} activeStars={activeStars} annotations={annotations.filter(a=>a.page===page)} currentLessonNumber={0} currentLessonTitle="" liveSeconds={0} playerReady={false} bookmarked={bookmarkedPages.has(page)} onAddAnnotation={addMark} onUpdateText={onUpdateAnnotation} onUpdateAnnotation={onUpdateAnnotation} onDeleteAnnotation={onDeleteAnnotation} onJumpToLectureTimestamp={()=>{}} registerPageElement={registerPageElement}/>)}
   </div>
   <div className="flex items-center justify-between bg-[#14100E] border border-[#362822] px-3 py-2 gap-2 flex-shrink-0"><span className="text-xs text-[#EFE5D2]/70 truncate">PDF · {pdfFilename} · {annotations.length} annotations · {safeMetadata.bookmarks.length} folded pages</span><a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-[#C28D39] hover:text-[#EFE5D2] flex-shrink-0">Open PDF <ExternalLink size={12}/></a></div>
  </div>;
