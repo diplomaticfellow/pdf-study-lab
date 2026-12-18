@@ -53,7 +53,7 @@ export function PDFAnnotationPanel(props:Props){
  };
  const addMark=(input:NewPDFAnnotationInput)=>{
   const color=selectedSourceKey?.color??activeColor;
-  onAddAnnotation({...input,color,sourceKeyId:activeSourceKeyId||undefined} as NewPDFAnnotationInput);
+  onAddAnnotation({...input,color,sourceKeyId:activeSourceKeyId||undefined,sourceCode:selectedSourceKey?.code} as NewPDFAnnotationInput);
   if(input.type==="symbol"&&input.symbol==="tick"&&!bookmarkedPages.has(input.page))updateMetadata({bookmarks:[...safeMetadata.bookmarks,input.page].sort((a,b)=>a-b)});
  };
  const toggleBookmark=()=>{
