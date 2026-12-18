@@ -76,3 +76,9 @@ button,input,textarea,select{accent-color:var(--gold)}
 .import-metadata-grid .metadata-wide{grid-column:1/-1}
 .source-details{margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--espresso);color:var(--muted);font-size:10px;line-height:1.5}
 @media(max-width:480px){.import-metadata-grid{grid-template-columns:1fr}}
+
+.library-filters{display:flex;gap:8px;max-width:820px;margin:-8px 0 18px}
+.library-filters input,.library-filters select{min-width:0;padding:9px 10px;background:var(--surface);border:1px solid var(--espresso);color:var(--parchment);font-size:10px}
+.library-filters input{flex:1}
+.library-filters select{min-width:125px}
+@media(max-width:600px){.library-filters{flex-wrap:wrap}.library-filters input{flex-basis:100%}.library-filters select{flex:1}}
