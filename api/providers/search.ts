@@ -7,14 +7,17 @@ type Response = { status: (code: number) => Response; json: (body: unknown) => v
 function normalizeTurath(value: unknown): ProviderSearchResult[] {
   return firstArray(value).map(item => {
     const row = asRecord(item);
-    const id = asText(row.id, row.bookId, row.book_id, asRecord(row.book).id);
-    const title = asText(row.title, row.bookTitle, row.book_title, asRecord(row.book).title, row.name);
+    const rawMeta = row.meta;
+    let meta = asRecord(rawMeta);
+    if (typeof rawMeta === "string") { try { meta = asRecord(JSON.parse(rawMeta)); } catch { /* keep empty metadata */ } }
+    const id = asText(row.book_id, row.bookId, row.id, asRecord(row.book).id);
+    const title = asText(meta.name, row.title, row.bookTitle, row.book_title, asRecord(row.book).title, row.name);
     if (!id || !title) return null;
     const author = asText(row.author, row.authorName, asRecord(row.author).name);
     return { provider: "turath", providerId: id, title, author, language: languageOf(title, author),
       sourceUrl: asText(row.url, row.sourceUrl) || `https://turath.io/book/${id}`,
       description: toPlainText(asText(row.snippet, row.text, row.content, row.excerpt)).slice(0, 420),
-      category: asText(row.category, asRecord(row.category).name), edition: asText(row.edition), year: asText(row.year) };
+      category: asText(row.category, meta.category, meta.cat_id, asRecord(row.category).name), edition: asText(row.edition, meta.details), year: asText(row.year) };
   }).filter((item): item is ProviderSearchResult => Boolean(item));
 }
 function normalizeShamela(value: unknown): ProviderSearchResult[] {
