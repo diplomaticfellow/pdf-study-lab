@@ -1,15 +1,13 @@
 import React, { useEffect } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
 import Highlight from "@tiptap/extension-highlight";
-import Link from "@tiptap/extension-link";
 import { Bold, Italic, Underline as UnderlineIcon, Highlighter, List, ListOrdered, Heading2, Quote, Undo2, Redo2 } from "lucide-react";
 
 type Props={content:string;onChange:(html:string)=>void};
 export function RichNoteEditor({content,onChange}:Props){
  const editor=useEditor({
-  extensions:[StarterKit,Underline,Highlight,Link.configure({openOnClick:false,autolink:true,linkOnPaste:true})],
+  extensions:[StarterKit.configure({link:{openOnClick:false,autolink:true,linkOnPaste:true}}),Highlight],
   content,
   immediatelyRender:false,
   editorProps:{attributes:{class:"tiptap-content",dir:"auto",spellcheck:"true","aria-label":"Study note editor"}},
