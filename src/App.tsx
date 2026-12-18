@@ -136,9 +136,9 @@ function App(){
  const deleteAnnotation=(id:string)=>{saveAnnotations(annotations.filter(a=>a.id!==id));setData(d=>({...d,notes:d.notes.map(n=>({...n,linkedPdfAnnotations:(n.linkedPdfAnnotations??[]).filter(ref=>ref.annotationId!==id)}))}))};
  const linkAnnotation=(id:string,noteId:string|null)=>{const annotation=annotations.find(a=>a.id===id);if(!annotation||!selectedFile)return;saveAnnotations(annotations.map(a=>a.id===id?{...a,noteId:noteId??undefined,updatedAt:Date.now()} as PDFAnnotation:a));setData(d=>({...d,notes:d.notes.map(n=>({...n,linkedPdfAnnotations:(n.linkedPdfAnnotations??[]).filter(ref=>ref.annotationId!==id)}))}));if(activeNote){const ref:PDFMarkReference={fileId:selectedFile.id,fileName:selectedFile.name,annotationId:id,page:annotation.page,type:annotation.type};updateActive({linkedPdfAnnotations:noteId?[...(activeNote.linkedPdfAnnotations??[]).filter(x=>x.annotationId!==id),ref]:(activeNote.linkedPdfAnnotations??[]).filter(x=>x.annotationId!==id)})}};
  const noteLinks=(note:StudyNote)=>{
-   const wiki=Array.from(note.content.matchAll(/\\[\\[([^\\]]+)\\]\\]/g)).map(m=>m[1]!.trim());
-   const mentions=Array.from(note.content.matchAll(/@\\{([^}]+)\\}/g)).map(m=>m[1]!.trim());
-   const hashtags=Array.from(note.content.matchAll(/#([\\p{L}\\p{N}_-]+)/gu)).map(m=>m[1]!.toLocaleLowerCase());
+   const wiki=Array.from(note.content.matchAll(/\[\[([^\]]+)\]\]/g)).map(m=>m[1]!.trim());
+   const mentions=Array.from(note.content.matchAll(/@\{([^}]+)\}/g)).map(m=>m[1]!.trim());
+   const hashtags=Array.from(note.content.matchAll(/#([\p{L}\p{N}_-]+)/gu)).map(m=>m[1]!.toLocaleLowerCase());
    return data.notes.filter(n=>n.id!==note.id&&(note.parentId===n.id||n.parentId===note.id||note.links.includes(n.id)||wiki.concat(mentions).some(w=>w.toLowerCase()===n.title.toLowerCase())||hashtags.some(tag=>n.tags.some(t=>t.toLocaleLowerCase()===tag)||n.title.toLocaleLowerCase().includes(tag))||note.linkedPassages.some(id=>n.linkedPassages.includes(id))));
   };
  const backlinks=(note:StudyNote)=>data.notes.filter(n=>n.id!==note.id&&noteLinks(n).some(target=>target.id===note.id));
