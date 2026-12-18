@@ -60,10 +60,10 @@ export function normalizeShamela(value: unknown): ProviderSearchResult[] {
   return dedupeResults(candidates.map((item): ProviderSearchResult | null => {
     const row = asRecord(item);
     const id = asText(row.bookId, row.book_id, row.id, asRecord(row.book).id);
-    const title = asText(typeof row.book === 'string' ? row.book : '', row.title, row.bookTitle, asRecord(row.book).title);
+    const title = asText(typeof row.book === 'string' ? row.book : '', row.book_name, row.book_title, row.title, row.bookTitle, asRecord(row.book).title);
     if (!id || !title) return null;
-    const author = asText(row.author, row.authorName, asRecord(row.author).name);
-    const page = asText(row.printedPage, row.page, row.pageNumber);
+    const author = asText(row.author_name, row.author, row.authorName, asRecord(row.author).name);
+    const page = asText(row.printedPage, row.printed_page, row.page, row.pageNumber);
     const sourceUrl = asText(row.url, row.sourceUrl) || 'https://shamela.ws/book/' + id;
     return {
       provider: 'shamela',
@@ -72,7 +72,7 @@ export function normalizeShamela(value: unknown): ProviderSearchResult[] {
       author,
       language: languageOf(title, author),
       sourceUrl,
-      description: toPlainText(asText(row.text, row.snippet, row.content)).slice(0, 420),
+      description: toPlainText(asText(row.text, row.snippet, row.snip, row.content)).slice(0, 420),
       category: asText(row.category, row.categoryName),
       page
     };
