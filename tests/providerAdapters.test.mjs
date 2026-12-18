@@ -28,6 +28,6 @@ test("provider passage IDs are namespaced and stable", () => {
 });
 
 test("provider HTML snippets are converted to readable text", () => {
-  assert.equal(toPlainText("<p>بسم الله</p><p>الحمد لله</p>"), "بسم الله الحمد لله");
+  assert.equal(toPlainText("<p>بسم الله</p><p>الحمد لله</p>"), "بسم الله\nالحمد لله");
   assert.equal(toPlainText("Plain text"), "Plain text");
 });
