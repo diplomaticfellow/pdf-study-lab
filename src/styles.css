@@ -70,3 +70,9 @@ button,input,textarea,select{accent-color:var(--gold)}
 .note-title-row .note-title-input{flex:1;min-width:0}
 .delete-note{display:grid;place-items:center;width:32px;height:32px;border:1px solid transparent;background:transparent;color:var(--muted)}
 .delete-note:hover{border-color:var(--crimson);background:var(--crimson);color:var(--parchment)}
+
+.import-metadata-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.import-metadata-grid input,.import-metadata-grid select{min-width:0;width:100%;padding:9px;background:var(--ground);border:1px solid var(--espresso);color:var(--parchment);font-size:10px}
+.import-metadata-grid .metadata-wide{grid-column:1/-1}
+.source-details{margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--espresso);color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:480px){.import-metadata-grid{grid-template-columns:1fr}}
