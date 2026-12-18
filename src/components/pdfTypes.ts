@@ -1,5 +1,5 @@
 export interface PDFAnnotationMeta {
- id:string; page:number; color:string; lessonNumber?:number; lessonTitle?:string; lectureSeconds?:number; lectureTimestampFormatted?:string; createdAt:number; updatedAt:number;
+ id:string; page:number; color:string; noteId?:string; lessonNumber?:number; lessonTitle?:string; lectureSeconds?:number; lectureTimestampFormatted?:string; createdAt:number; updatedAt:number;
 }
 export interface PDFHighlightAnnotation extends PDFAnnotationMeta { type:"highlight"; x:number; y:number; w:number; h:number; text?:string; }
 export interface PDFUnderlineAnnotation extends PDFAnnotationMeta { type:"underline"; x1:number; y1:number; x2:number; y2:number; text?:string; }
