@@ -1,4 +1,4 @@
-import { asRecord, asText } from "./shared";
+import { asRecord, asText } from "./shared.ts";
 const endpoint = "https://mcp.shamela.ws";
 type McpSession = { sessionId?: string; protocolVersion: string };
 async function postMcp(body: unknown, session?: McpSession): Promise<{ result: unknown; session: McpSession }> {
