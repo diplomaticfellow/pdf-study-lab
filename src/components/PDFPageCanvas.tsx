@@ -135,11 +135,11 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const previewUnderline=dragOrigin&&dragCurrent&&activeTool==="underline"?{x1:Math.min(dragOrigin.x,dragCurrent.x),x2:Math.max(Math.min(dragOrigin.x,dragCurrent.x)+.02,Math.max(dragOrigin.x,dragCurrent.x)),y:dragOrigin.y}:null;
  const previewBracket=dragOrigin&&dragCurrent&&activeTool==="bracket"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
  const previewTextBox=dragOrigin&&dragCurrent&&activeTool==="text"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
- const startMarkMove=(event:React.PointerEvent<HTMLElement>,item:PDFAnnotation,kind:"point"|"rect"|"line")=>{
+ const startMarkMove=(event:React.PointerEvent<Element>,item:PDFAnnotation,kind:"point"|"rect"|"line")=>{
   if(activeTool!=="select")return;
   event.preventDefault();event.stopPropagation();
   try{overlayRef.current?.setPointerCapture(event.pointerId)}catch{}
-  const coords=item.type==="underline"?{x1:item.x1,y1:item.y1,x2:item.x2,y2:item.y2}:{x:item.x,y:item.y,w:"w"in item?item.w:0,h:"h"in item?item.h:0};
+  const coords:Record<string,number>=item.type==="underline"?{x1:item.x1,y1:item.y1,x2:item.x2,y2:item.y2}:{x:item.x,y:item.y,w:"w"in item?item.w:0,h:"h"in item?item.h:0};
   setSelectedTextId(null);setSelectedSymbolId(item.type==="symbol"?item.id:null);
   setMarkMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,kind,coords});
  };
