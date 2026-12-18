@@ -1,9 +1,9 @@
 import type { ProviderSearchResult } from '../../server/providers/shared.ts';
-import { asRecord, asText, firstArray, languageOf, toPlainText } from '../../server/providers/shared.ts';
+import { allowRequest, asRecord, asText, clientKey, firstArray, languageOf, toPlainText } from '../../server/providers/shared.ts';
 import { callShamelaTool, listShamelaTools, unwrapMcpContent } from '../../server/providers/shamela-mcp.ts';
 import { search as searchTurath } from 'turath-sdk';
 
-type Request = { method?: string; body?: unknown };
+type Request = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
 
 export function dedupeResults(results: Array<ProviderSearchResult | null>): ProviderSearchResult[] {
@@ -103,6 +103,7 @@ const searchCache = new Map<string, { expiresAt: number; payload: unknown }>();
 
 export default async function handler(req: Request, res: Response) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!allowRequest('search:' + clientKey(req.headers), 30, 60_000)) return res.status(429).json({ error: 'Search rate limit reached. Wait a minute and try again.' });
   const body = asRecord(req.body);
   const query = asText(body.query);
   if (query.length < 2 || query.length > 240) {
