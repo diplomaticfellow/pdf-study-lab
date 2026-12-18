@@ -33,7 +33,7 @@ test("provider HTML snippets are converted to readable text", () => {
 });
 
 test("provider API rate limits are isolated by client and operation key", () => {
-  const key = "test-client-" + Math.random();
+  const key = "rate-limit-test-client-unique";
   assert.equal(allowRequest(key, 2, 60_000), true);
   assert.equal(allowRequest(key, 2, 60_000), true);
   assert.equal(allowRequest(key, 2, 60_000), false);
