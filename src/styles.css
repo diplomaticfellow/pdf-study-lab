@@ -11,3 +11,37 @@
 .passage-ref{min-width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:#392b1d;border:1px solid #8e6837;color:#e6c58d;font-size:9px;padding:0}.passage-ref:hover{background:#710912;color:#fff}
 
 .rich-editor{display:flex;flex-direction:column;min-height:240px;flex:1;border:1px solid #342b23;background:#151311}.rich-toolbar{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #342b23;background:#1b1713}.rich-toolbar button{display:grid;place-items:center;width:29px;height:27px;border:1px solid transparent;background:transparent;color:#b9a990}.rich-toolbar button:hover,.rich-toolbar button.tool-active{border-color:#72532d;background:#322519;color:#e8bd79}.tiptap-content{min-height:220px;flex:1;padding:16px 18px;outline:none;color:#e4d9c8;font:14px/1.85 Arial,sans-serif;overflow-wrap:anywhere}.tiptap-content:focus{outline:none}.tiptap-content p{margin:0 0 10px}.tiptap-content h2,.tiptap-content h3{font-family:Georgia,serif;color:#ead9bd;margin:18px 0 8px}.tiptap-content blockquote{border-inline-start:3px solid #98713c;padding-inline-start:13px;color:#c4b39a;margin:12px 0}.tiptap-content ul,.tiptap-content ol{padding-inline-start:24px}.tiptap-content mark{background:#79602c;color:#fff0d3}.tiptap-content [dir=rtl],.tiptap-content p:has(>span[lang=ar]){font-family:Amiri,"Noto Naskh Arabic",serif}.tiptap-loading{padding:18px;color:#958675;font-size:11px}
+
+
+/* Canonical Study Lab palette */
+:root{
+  --ground:#0D0D0D;
+  --crimson:#710912;
+  --espresso:#362822;
+  --parchment:#EFE5D2;
+  --gold:#C28D39;
+  --surface:#171310;
+  --surface-raised:#211914;
+  --muted:#B3A38D;
+  color-scheme:dark;
+}
+html,body,#root{min-height:100%;background:var(--ground);color:var(--parchment)}
+button,input,textarea,select{accent-color:var(--gold)}
+::selection{background:var(--crimson);color:var(--parchment)}
+.knowledge-shell{background:var(--ground);color:var(--parchment)}
+.topbar,.study-sidebar,.library,.import-modal{background:var(--surface);border-color:var(--espresso)}
+.study-toolbar,.pane-heading,.linked-section,.study-sidebar{border-color:var(--espresso)}
+.source-pane,.notebook-pane,.viewer{background:var(--ground)}
+.split-panes{background:var(--espresso)}
+.main-nav button.nav-active,.main-nav button:hover,.toolbar-actions button:hover,
+.note-row.selected,.note-row:hover{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
+.top-actions .upload-button,.primary-action{background:var(--crimson);border-color:var(--gold);color:var(--parchment)}
+.eyebrow,.sidebar-heading,.pane-heading,.sidebar-section strong,.linked-section strong,
+.brand,.library-card svg,.graph-count{color:var(--gold)}
+.library-search,.global-search,.import-modal input,.import-modal textarea{background:var(--ground);border-color:var(--espresso);color:var(--parchment)}
+.library-card,.graph-canvas,.search-results button,.rich-editor{background:var(--surface);border-color:var(--espresso);color:var(--parchment)}
+.note-title-input,.tiptap-content,.tiptap-content h2,.tiptap-content h3{color:var(--parchment)}
+.passage-ref{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
+.rich-toolbar{background:var(--surface-raised);border-color:var(--espresso)}
+.rich-toolbar button:hover,.rich-toolbar button.tool-active{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
+.tiptap-content mark{background:var(--gold);color:var(--ground)}
