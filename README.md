@@ -16,7 +16,7 @@ A local-first study workspace for reading your own Islamic books, annotating PDF
 ## Included
 
 - **Library:** one collection for repository PDFs, locally uploaded PDFs, and manually imported text books.
-- **On-book study method:** per-book teacher/source key with colour attribution, topic-to-page index, foldable bookmarks, reference-numbered margin notes, and four layered revision passes (complete marks, symbols, ticks, folded tick pages).
+- **On-book study method:** per-book teacher/source key with colour attribution, topic-to-page index, foldable bookmarks, reference-numbered margin notes, and four layered revision passes (complete marks, symbols, ticks, all bookmarked pages).
 - **Revision marks:** tick (highest priority), square, arrow, one-to-three stars, underline, brackets, and highlights; ticks automatically bookmark their pages.
 - **Free-form PDF text objects:** transparent by default, no permanent outline, draggable and resizable from eight handles, with font family/size, bold, italic, underline, colour, alignment, and optional background controls.
 - **PDF reader:** PDF.js reader, page navigation, on-page annotation overlays, note links, and annotated PDF export.
