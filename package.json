@@ -23,9 +23,7 @@
     "vite": "^8.1.7",
     "@tiptap/react": "^3.0.0",
     "@tiptap/starter-kit": "^3.0.0",
-    "@tiptap/extension-underline": "^3.0.0",
     "@tiptap/extension-highlight": "^3.0.0",
-    "@tiptap/extension-link": "^3.0.0",
     "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
