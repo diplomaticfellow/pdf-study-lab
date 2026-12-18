@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import JSZip from "jszip";
 import { BookOpen, FileText, Upload, Search, Network, NotebookPen, Plus, Link2, Download, X, BookMarked, Library, ArrowLeftRight, ZoomIn, ZoomOut, RotateCcw, History } from "lucide-react";
 import { PDFAnnotationPanel } from "./components/PDFAnnotationPanel";
-import type { PDFAnnotation, NewPDFAnnotationInput } from "./components/pdfTypes";
+import type { PDFAnnotation, NewPDFAnnotationInput, PDFStudyMetadata, PDFTextAnnotation } from "./components/pdfTypes";
+import { EMPTY_PDF_STUDY_METADATA } from "./components/pdfTypes";
 import pdfManifest from "./pdf-manifest.json";
 import { RichNoteEditor } from "./components/RichNoteEditor";
 import { ImageOcrImport } from "./components/ImageOcrImport";
@@ -21,6 +22,8 @@ type AppData={books:TextBook[];notes:StudyNote[]};
 const initialFiles=(pdfManifest as {path:string;name:string}[]).map(x=>({...x,id:x.path,kind:"pdf" as const}));
 const DATA_KEY="pdf-study-lab:workspace:v1";
 const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
+const studyMetadataKey=(path:string)=>`pdf-study-lab:study-metadata:${path}`;
+const readStudyMetadata=(path:string):PDFStudyMetadata=>{try{return {...EMPTY_PDF_STUDY_METADATA,...JSON.parse(localStorage.getItem(studyMetadataKey(path))||"{}")}}catch{return EMPTY_PDF_STUDY_METADATA}};
 const uid=()=>crypto.randomUUID();
 
 function normalizeArabic(s:string){return s.normalize("NFKC").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/\u0640/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ک/g,"ك").replace(/ی/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim()}
@@ -62,6 +65,7 @@ function App(){
  const graphDrag=React.useRef<{kind:"pan"|"node";id?:string;x:number;y:number;panX:number;panY:number}|null>(null);
  const [localUrls,setLocalUrls]=useState<Record<string,string>>({});
  const [annotationsByFile,setAnnotationsByFile]=useState<Record<string,PDFAnnotation[]>>({});
+ const [studyMetadataByFile,setStudyMetadataByFile]=useState<Record<string,PDFStudyMetadata>>({});
  const [uploadMessage,setUploadMessage]=useState("");
  useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){setData(value);setStorageReady(true)}});return()=>{cancelled=true}},[]);
  useEffect(()=>{let cancelled=false;loadLocalPDFs().then(items=>{if(cancelled)return;const entries:PDFEntry[]=[];const urls:Record<string,string>={};for(const item of items){const id="local:"+item.id;entries.push({id,path:id,name:item.name,kind:"pdf"});urls[id]=URL.createObjectURL(item.blob)}setFiles(current=>[...current,...entries]);setLocalUrls(current=>({...current,...urls}));}).catch(error=>console.warn("Could not restore locally uploaded PDFs.",error));return()=>{cancelled=true}},[]);
