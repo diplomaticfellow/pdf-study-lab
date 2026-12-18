@@ -33,14 +33,13 @@ export function ImageOcrImport({onExtracted}:Props){
       canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
       const context=canvas.getContext("2d");
       if(!context)throw new Error("Could not create a canvas for PDF OCR.");
-      await page.render({canvasContext:context,viewport}).promise;
+      await page.render({canvas,canvasContext:context,viewport}).promise;
       const result=await worker.recognize(canvas);
       const text=result.data.text.trim();
       if(text)pages.push(`[${file.name} · page ${pageNumber}]\n${text}`);
       setProgress(Math.round(((pageNumber-first+1)/(last-first+1))*100));
       canvas.width=0;canvas.height=0;
      }
-     await pdf.destroy();
     }else{
      setMessage(`OCR image ${file.name}`);
      const result=await worker.recognize(file);
