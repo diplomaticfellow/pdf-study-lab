@@ -4,8 +4,8 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 
 ## Current foundation
 
-- **Library:** imported structured text and PDFs in one source list.
-- **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note.
+- **Library:** imported structured text and PDFs in one source list, with title search and language/source filters. Book records can carry edition, publisher, year, volume, source type and source URL metadata.
+- **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note. JSON imports preserve bibliographic metadata.
 - **Rich notes:** Tiptap formatting (headings, bold, italic, underline, highlight, lists, blockquotes), autosaved locally, with Obsidian-style `[[Note title]]` links.
 - **Passage references:** stable numbered note references, selected-quotation anchors, whole-passage links, backlinks, and note-to-note `[[wiki links]]`.
 - **Graph:** visual note graph connected by wiki links and shared source passages, with title/content/tag filtering.
