@@ -4,7 +4,8 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 
 ## Current foundation
 
-- **Library:** imported structured text and PDFs in one source list, with title search and language/source filters. Book records can carry science, sub-science, study stage, edition, publisher, year, volume, source type and source URL metadata.
+- **Library:** imported structured text and PDFs in one source list, with title search and language/source filters. Provider-imported books retain their source provider IDs and canonical source links.
+- **External catalogue:** combined server-side search across the official Shamela MCP endpoint and the Turath SDK. Results retain provider identity and can be imported into the local Study workspace. Book records can carry science, sub-science, study stage, edition, publisher, year, volume, source type and source URL metadata.
 - **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, `.html`, `.epub`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note. JSON imports preserve bibliographic metadata.
 - **Rich notes:** Tiptap formatting (headings, bold, italic, underline, highlight, lists, blockquotes), autosaved locally, with Obsidian-style `[[Note title]]` links; delete notes, save manual revision snapshots, restore versions, and print/export individual notes with source references to PDF.
 - **Passage references:** stable numbered note references, selected-quotation anchors, whole-passage links, backlinks, and note-to-note `[[wiki links]]`.
@@ -24,12 +25,21 @@ npm run dev
 
 ## Current limitations and next steps
 
-This is the first functional architecture slice, not the finished Obsidian replacement. Text import is currently pasted plain text split into passages; note linking uses title-based wiki links; the graph layout and search index are basic; OCR and Shamela/Turath source adapters are not yet implemented. The next engineering steps are robust text formats and import adapters, stable text-range anchors, graph filtering/layout, full Arabic-aware indexing, OCR ingestion/correction, and optional synchronization.
+This is the first functional architecture slice, not the finished Obsidian replacement. The provider catalogue is implemented as server-side API routes. Turath full-book import uses the public Turath SDK when a complete JSON dump is available; some titles may expose metadata without a downloadable full-text JSON file. Shamela catalogue search uses its official free, read-only MCP endpoint. Full Shamela book import uses the Shamela SDK and requires an API key issued by Shamela. Configure that key only as a server environment secret. Provider routes run locally through the companion Node API server and on Vercel through serverless functions. Provider access is read-only and must respect each service's usage and redistribution terms.
 
-No external credentials are required for local-first features. Source integrations must respect each provider's access and redistribution terms.
+No external credentials are required for local-first features or Turath access. Shamela full-book download requires credentials; its official MCP search is free and read-only. Source integrations must respect each provider's access and redistribution terms.
 
 ## Structured book import
 
 The importer accepts TXT, Markdown, HTML, EPUB, or JSON using the [book import schema](docs/book-import.schema.json). See the [Arabic book example](docs/book-import.example.json). Include passages as strings or objects with a `text` field; optional metadata includes science, sub-science, stage, language, edition and source provenance. Native Shamela/Turath database formats are not yet imported directly; convert authorized exports into this documented JSON shape first.
 
 See [Shamela and Turath import notes](docs/shamela-turath-import.md) for the supported JSON structures and provenance guidance.
+
+
+## Provider integration and deployment
+
+- Run `npm run dev` to start Vite and the local Node 22 API server together. Provider routes are proxied under `/api/providers`.
+- The project includes Vercel configuration for the static Vite build and Node 22 provider functions. Deploy the repository to Vercel to enable the same API routes in production.
+- Turath search and full JSON book-file retrieval use the public `turath-sdk` package. Full JSON exports are not available for every Turath title; the importer reports a retrieval failure rather than saving a metadata-only record as a complete book.
+- Shamela search uses the official read-only MCP server at `https://mcp.shamela.ws` and does not require a key. Full-book import requires a Shamela API key. Add `SHAMELA_API_KEY`, `SHAMELA_API_BOOKS_ENDPOINT`, and `SHAMELA_API_MASTER_PATCH_ENDPOINT` as server-side environment variables in the hosting provider. Never add credentials to the frontend or commit them to Git.
+- See [provider integration and setup](docs/provider-integration.md) for credential boundaries, provider limitations, and troubleshooting.
