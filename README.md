@@ -8,8 +8,8 @@ A local-first, web-based knowledge workspace for students of knowledge: linked n
 - **Study desk:** split source/notebook view; import pasted text, `.txt`, `.md`, `.html`, or structured `.json`; stable passage IDs; select a quotation and anchor it to a note. JSON imports preserve bibliographic metadata.
 - **Rich notes:** Tiptap formatting (headings, bold, italic, underline, highlight, lists, blockquotes), autosaved locally, with Obsidian-style `[[Note title]]` links; delete notes, save manual revision snapshots, restore versions, and print/export individual notes with source references to PDF.
 - **Passage references:** stable numbered note references, selected-quotation anchors, whole-passage links, backlinks, and note-to-note `[[wiki links]]`.
-- **Graph:** visual graph of note and book/source nodes, connected by wiki links and shared source passages, with title/content/tag filtering.
-- **Search:** searches note titles/content/tags and imported text, with basic Arabic normalization.
+- **Graph:** visual graph of note and book/source nodes, connected by wiki links and shared source passages, with title/content/tag filtering, pan and zoom.
+- **Search:** searches note titles/content/tags, book metadata, imported text and PDF annotation text, with Arabic diacritic, alif, ya, tatweel and Arabic-digit normalization.
 - **PDF reader:** retains PDF.js annotations and annotated-PDF export; individual PDF marks can be linked bidirectionally to notes and appear in note PDF exports.
 - **Persistence:** IndexedDB workspace storage with localStorage migration/fallback; PDF annotations remain browser-local.
 - **Backup:** export and restore the workspace as JSON, including PDF annotations and note-to-PDF links.
