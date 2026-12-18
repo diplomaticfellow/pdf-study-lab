@@ -18,7 +18,7 @@ test("Shamela MCP adapter initializes a session, discovers tools and calls them"
       return new Response(null, { status: 202, headers: { "mcp-session-id": "study-lab-session" } });
     }
     if (request.method === "tools/list") {
-      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "search_books", inputSchema: { properties: { query: { type: "string" } } }] } }), {
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "search_books", inputSchema: { properties: { query: { type: "string" } } } }] } }), {
         status: 200, headers: { "content-type": "application/json", "mcp-session-id": "study-lab-session" }
       });
     }
