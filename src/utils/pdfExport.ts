@@ -37,7 +37,8 @@ async function textBoxPngBytes(annotation:Extract<PDFAnnotation,{type:"text"}>,w
   const hasArabic=/[\u0600-\u06FF]/.test(annotation.text);
   const timestamp=annotation.lectureSeconds!==undefined?"L"+(annotation.lessonNumber??"")+" · "+(annotation.lectureTimestampFormatted??""):"";
   const reference=annotation.referenceNumber??"";
-  const top=padding+(timestamp?9:0)+(reference?14:0),contentWidth=Math.max(1,width-padding*2);
+  const sourceCode=annotation.sourceCode??"";
+  const top=padding+(timestamp?9:0)+(reference?14:0)+(sourceCode?9:0),contentWidth=Math.max(1,width-padding*2);
   const fontFamily=annotation.fontFamily==="serif"?"Georgia, serif":annotation.fontFamily==="sans"?"Arial, sans-serif":annotation.fontFamily==="arabic"?'Amiri, "Noto Naskh Arabic", serif':hasArabic?'Amiri, "Noto Naskh Arabic", serif':'Arial, "Segoe UI", sans-serif';
   const fontSpec=(size:number)=>(annotation.italic?"italic ":"")+(annotation.bold?"700 ":"400 ")+size+"px "+fontFamily;
   if(document.fonts?.load){try{await document.fonts.load(fontSpec(fontSize))}catch{}}
@@ -70,6 +71,7 @@ async function textBoxPngBytes(annotation:Extract<PDFAnnotation,{type:"text"}>,w
   const textX=align==="center"?width/2:align==="right"?width-padding:padding;
   if(timestamp){context.font='7px "Segoe UI", sans-serif';context.fillStyle=annotation.color;context.textAlign="left";context.direction="ltr";context.fillText(timestamp,padding,padding+7,contentWidth);context.font=fontSpec(fontSize);context.fillStyle=annotation.textColor||"#171310";context.direction=hasArabic?"rtl":"ltr";context.textAlign=align}
   if(reference){context.beginPath();context.fillStyle=annotation.color;context.arc(padding+6,padding+(timestamp?17:8),6,0,Math.PI*2);context.fill();context.font="bold 7px Arial";context.fillStyle="#fff";context.textAlign="center";context.direction="ltr";context.fillText(reference,padding+6,padding+(timestamp?19:10));context.font=fontSpec(fontSize);context.fillStyle=annotation.textColor||"#171310";context.textAlign=align;context.direction=hasArabic?"rtl":"ltr"}
+  if(sourceCode){context.font="bold 7px Arial";context.fillStyle=annotation.color;context.textAlign="right";context.direction="ltr";context.fillText("("+sourceCode+")",width-padding,padding+7);context.font=fontSpec(fontSize);context.fillStyle=annotation.textColor||"#171310";context.textAlign=align;context.direction=hasArabic?"rtl":"ltr"}
   layout.lines.forEach((line,index)=>{
    const baseline=top+(index+1)*layout.lineHeight-fontSize*.18;
    context.fillText(line,textX,baseline,contentWidth);
