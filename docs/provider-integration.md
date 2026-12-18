@@ -13,7 +13,7 @@ Each result preserves its provider name, provider ID, source URL and available b
 
 ### Turath
 
-The import route requests both `getBookFile(id)` and `getBookInfo(id)`. It converts provider page objects into stable Study Lab passages, retaining volume and page labels and adding indexed headings when available. The SDK documentation states that a full JSON dump is only available for titles with a JSON file on the provider CDN. When a complete file is unavailable, import fails clearly; it does not save a metadata stub and call it a book.
+The import route requests both `getBookFile(id)` and `getBookInfo(id)`. When a complete JSON dump exists, it converts every provider page into a stable Study Lab passage, retaining volume, printed page labels and indexed headings. When the JSON dump is unavailable, it uses the SDK page endpoint and the book index to retrieve every page in bounded concurrent batches. If the index or any page is unavailable, import fails clearly; it does not save a metadata stub and call it a book.
 
 ### Shamela
 
@@ -39,7 +39,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Vite proxies `/api/providers/*` to the local Node API server on port 8787. Set `API_PORT` to change that port.
+Copy `.env.example` to `.env.local` before running. Vite proxies `/api/providers/*` and `/api/health` to the local Node API server on port 8787. Set `API_PORT` to change that port.
 
 To run a local production preview, use `npm run build` then `npm run preview`; the preview script starts the API server alongside Vite preview.
 
