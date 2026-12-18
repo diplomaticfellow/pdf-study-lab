@@ -5,6 +5,7 @@ import type { PDFAnnotation, NewPDFAnnotationInput } from "./components/pdfTypes
 import pdfManifest from "./pdf-manifest.json";
 import { RichNoteEditor } from "./components/RichNoteEditor";
 import { ImageOcrImport } from "./components/ImageOcrImport";
+import { parseBookJson } from "./utils/bookImport";
 import { loadWorkspace, saveWorkspace } from "./utils/workspaceStorage";
 
 type PDFEntry={id:string;path:string;name:string;kind:"pdf"};
@@ -81,8 +82,29 @@ function App(){
  const linkPassage=(p:Passage)=>{if(!activeNote)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,p.id]))})};
  const capturePassageSelection=(event:React.MouseEvent<HTMLParagraphElement>,p:Passage)=>{const selection=window.getSelection();if(!selection||selection.isCollapsed||!selection.toString().trim())return;const range=selection.getRangeAt(0);if(!event.currentTarget.contains(range.commonAncestorContainer))return;const before=range.cloneRange();before.selectNodeContents(event.currentTarget);before.setEnd(range.startContainer,range.startOffset);const start=before.toString().length;const quote=selection.toString();setSelectedAnchor({passageId:p.id,start,end:start+quote.length,quote})};
  const linkSelectedQuote=()=>{if(!activeNote||!selectedAnchor)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,selectedAnchor.passageId])),passageAnchors:[...(activeNote.passageAnchors??[]).filter(a=>a.passageId!==selectedAnchor.passageId||a.start!==selectedAnchor.start),selectedAnchor]});setSelectedAnchor(null);window.getSelection()?.removeAllRanges()};
- const loadTextFile=async(file:File)=>{const raw=await file.text();if(/\.(html?|xhtml)$/i.test(file.name)){const doc=new DOMParser().parseFromString(raw,"text/html");const blocks=Array.from(doc.body.querySelectorAll("h1,h2,h3,p,li,blockquote")).map(el=>el.textContent?.trim()??"").filter(Boolean);setImportTitle(current=>current||doc.title||file.name.replace(/\.[^.]+$/,""));setImportText(blocks.join("\n\n")||doc.body.textContent||raw);return}if(file.name.toLowerCase().endsWith(".json")){try{const parsed=JSON.parse(raw) as {title?:string;author?:string;language?:string;source?:string;edition?:string;publisher?:string;year?:string|number;volume?:string;sourceUrl?:string;science?:string;subScience?:string;stage?:string;passages?:Array<string|{text?:string}>;content?:string};setImportTitle(parsed.title??file.name.replace(/\.[^.]+$/,""));setImportAuthor(parsed.author??"");setImportLanguage(parsed.language==="ar"||parsed.language==="en"?parsed.language:"auto");setImportSource(parsed.source??"user-import");setImportEdition(parsed.edition??"");setImportPublisher(parsed.publisher??"");setImportYear(parsed.year===undefined?"":String(parsed.year));setImportVolume(parsed.volume??"");setImportSourceUrl(parsed.sourceUrl??"");setImportScience(parsed.science??"");setImportSubScience(parsed.subScience??"");setImportStage(parsed.stage??"");const text=Array.isArray(parsed.passages)?parsed.passages.map(p=>typeof p==="string"?p:p.text??"").filter(Boolean).join("\n\n"):parsed.content??raw;setImportText(text);return}catch{}}setImportTitle(current=>current||file.name.replace(/\.[^.]+$/,""));setImportText(raw)};
- const importBook=()=>{if(!importTitle.trim()||!importText.trim())return;const book:TextBook={id:uid(),title:importTitle.trim(),author:importAuthor.trim(),language:importLanguage==="auto"?(/[\u0600-\u06FF]/.test(importText)?"ar":"en"):importLanguage,source:importSource,edition:importEdition.trim()||undefined,publisher:importPublisher.trim()||undefined,year:importYear.trim()||undefined,volume:importVolume.trim()||undefined,sourceUrl:importSourceUrl.trim()||undefined,science:importScience.trim()||undefined,subScience:importSubScience.trim()||undefined,stage:importStage.trim()||undefined,kind:"text",passages:importText.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(text=>({id:uid(),text}))};setData(d=>({...d,books:[book,...d.books]}));setSelectedSource(book.id);setImportTitle("");setImportAuthor("");setImportLanguage("auto");setImportSource("user-import");setImportEdition("");setImportPublisher("");setImportYear("");setImportVolume("");setImportSourceUrl("");setImportScience("");setImportSubScience("");setImportStage("");setImportText("");setShowImporter(false);setMode("study")};
+ const loadTextFile=async(file:File)=>{
+  const raw=await file.text();
+  if(/\.(html?|xhtml)$/i.test(file.name)){
+   const doc=new DOMParser().parseFromString(raw,"text/html");
+   const blocks=Array.from(doc.body.querySelectorAll("h1,h2,h3,p,li,blockquote")).map(el=>el.textContent?.trim()??"").filter(Boolean);
+   setImportTitle(current=>current||doc.title||file.name.replace(/\.[^.]+$/,""));
+   setImportText(blocks.join("\n\n")||doc.body.textContent||raw);
+   return;
+  }
+  if(file.name.toLowerCase().endsWith(".json")){
+   try{
+    const parsed=parseBookJson(raw,file.name);
+    setImportTitle(parsed.title);setImportAuthor(parsed.author);setImportLanguage(parsed.language);setImportSource(parsed.source);
+    setImportEdition(parsed.edition);setImportPublisher(parsed.publisher);setImportYear(parsed.year);setImportVolume(parsed.volume);
+    setImportSourceUrl(parsed.sourceUrl);setImportScience(parsed.science);setImportSubScience(parsed.subScience);setImportStage(parsed.stage);
+    setImportText(parsed.passages.join("\n\n"));
+    return;
+   }catch(error){window.alert(error instanceof Error?error.message:"Could not parse this book JSON.");return}
+  }
+  setImportTitle(current=>current||file.name.replace(/\.[^.]+$/,""));
+  setImportText(raw);
+ };
+ const importBook=()=>{if(!importTitle.trim()||!importText.trim())return;const book:TextBook={id:uid(),title:importTitle.trim(),author:importAuthor.trim(),language:importLanguage==="auto"?(/[\u0600-\u06FF]/.test(importText)?"ar":"en"):importLanguage,source:importSource,edition:importEdition.trim()||undefined,publisher:importPublisher.trim()||undefined,year:importYear.trim()||undefined,volume:importVolume.trim()||undefined,sourceUrl:importSourceUrl.trim()||undefined,science:importScience.trim()||undefined,subScience:importSubScience.trim()||undefined,stage:importStage.trim()||undefined,kind:"text",passages:importText.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean).map(text=>({id:uid(),text}))};setData(d=>({...d,books:[book,...d.books]}));setSelectedSource(book.id);setImportTitle("");setImportAuthor("");setImportLanguage("auto");setImportSource("user-import");setImportEdition("");setImportPublisher("");setImportYear("");setImportVolume("");setImportSourceUrl("");setImportScience("");setImportSubScience("");setImportStage("");setImportText("");setShowImporter(false);setMode("study")};
  const upload=(event:React.ChangeEvent<HTMLInputElement>)=>{const picked=Array.from(event.target.files??[]).filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));if(!picked.length)return;const additions=picked.map(file=>({id:"local:"+uid(),path:"local:"+uid(),name:file.name,kind:"pdf" as const,url:URL.createObjectURL(file)}));setFiles(c=>[...c,...additions.map(({url,...f})=>f)]);setLocalUrls(c=>({...c,...Object.fromEntries(additions.map(f=>[f.id,f.url]))}));setSelectedSource(additions[0]!.id);setUploadMessage("Local PDF uploads are temporary. Add permanent PDFs under public/pdfs.");};
  const annotations=annotationsByFile[selectedSource]??[];
  const readAnnotations=(path:string)=>{try{return JSON.parse(localStorage.getItem(annotationKey(path))||"[]") as PDFAnnotation[]}catch{return []}};
