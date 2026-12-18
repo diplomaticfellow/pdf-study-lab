@@ -30,7 +30,8 @@ function mapPages(provider: ProviderName, id: string, raw: unknown, metadata: Re
     const pageNo = asText(page.page_number, page.page, page.number, page.id);
     const part = asText(page.part, page.volume, page.vol);
     const indexedHeadings = headings.filter(item => String(item.page) === pageNo).map(item => "#".repeat(Math.max(2, Math.min(6, Number(item.level) + 1 || 2))) + " " + asText(item.title)).join("\\n");
-    const heading = toPlainText(asText(page.title, page.heading)) || indexedHeadings;
+    const legacyHeadings = shamelaTitles.filter(item => String(item.page) === pageNo || String(item.page) === String(index + 1)).map(item => "## " + toPlainText(asText(item.content, item.title)));
+    const heading = toPlainText(asText(page.title, page.heading)) || [indexedHeadings, legacyHeadings.join("\\n")].filter(Boolean).join("\\n");
     const label = [part ? `Vol. ${part}` : "", pageNo ? `p. ${pageNo}` : ""].filter(Boolean).join(" · ");
     const text = [label ? `[${label}]` : "", heading, bodyText, footnotes ? `Footnotes:\n${footnotes}` : ""].filter(Boolean).join("\n");
     return text.trim() ? { id: stablePassageId(provider, id, index), text } : null;
