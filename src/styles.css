@@ -82,3 +82,6 @@ button,input,textarea,select{accent-color:var(--gold)}
 .library-filters input{flex:1}
 .library-filters select{min-width:125px}
 @media(max-width:600px){.library-filters{flex-wrap:wrap}.library-filters input{flex-basis:100%}.library-filters select{flex:1}}
+
+.export-note{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--espresso);background:var(--surface);color:var(--gold)}
+.export-note:hover{border-color:var(--gold);background:var(--espresso);color:var(--parchment)}
