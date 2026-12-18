@@ -27,3 +27,7 @@ npm run dev
 This is the first functional architecture slice, not the finished Obsidian replacement. Text import is currently pasted plain text split into passages; note linking uses title-based wiki links; the graph layout and search index are basic; OCR and Shamela/Turath source adapters are not yet implemented. The next engineering steps are robust text formats and import adapters, stable text-range anchors, graph filtering/layout, full Arabic-aware indexing, OCR ingestion/correction, and optional synchronization.
 
 No external credentials are required for local-first features. Source integrations must respect each provider's access and redistribution terms.
+
+## Structured book import
+
+The importer accepts JSON using the [book import schema](docs/book-import.schema.json). See the [Arabic book example](docs/book-import.example.json). Include passages as strings or objects with a `text` field; optional metadata includes science, sub-science, stage, language, edition and source provenance. Native Shamela/Turath database formats are not yet imported directly; convert authorized exports into this documented JSON shape first.
