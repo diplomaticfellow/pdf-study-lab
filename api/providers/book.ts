@@ -111,6 +111,7 @@ export default async function handler(req: Request, res: Response) {
             pages.push({
               page: meta.page,
               vol: meta.vol,
+              author_name: meta.author_name,
               title: Array.isArray(meta.headings) ? meta.headings.join(String.fromCharCode(10)) : "",
               text: page.text
             });
