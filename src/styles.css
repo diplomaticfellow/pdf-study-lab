@@ -53,3 +53,12 @@ button,input,textarea,select{accent-color:var(--gold)}
 
 .import-file-label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;background:var(--espresso);border:1px dashed var(--gold);color:var(--parchment);font-size:10px;letter-spacing:.1em}
 .import-file-label input{max-width:75%;padding:4px;border:0;background:transparent;color:var(--muted);font-size:10px}
+
+.ocr-import{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--surface);border:1px solid var(--espresso)}
+.ocr-title{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:10px;letter-spacing:.12em}
+.ocr-import p{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
+.ocr-file{display:flex;align-items:center;gap:8px;width:max-content;padding:8px 10px;background:var(--espresso);border:1px solid var(--gold);color:var(--parchment);font-size:10px;cursor:pointer}
+.ocr-file input{max-width:190px;color:var(--muted);font-size:10px}
+.ocr-progress{height:4px;background:var(--espresso);overflow:hidden}
+.ocr-progress span{display:block;height:100%;background:var(--gold);transition:width .2s}
+.ocr-status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px;line-height:1.5}
