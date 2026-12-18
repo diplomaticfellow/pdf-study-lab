@@ -1,37 +1,87 @@
-import React,{useEffect,useState} from "react";
-import {BookOpen,FileText,Upload} from "lucide-react";
-import {PDFAnnotationPanel} from "./components/PDFAnnotationPanel";
-import type {PDFAnnotation,NewPDFAnnotationInput} from "./components/pdfTypes";
+import React, { useEffect, useMemo, useState } from "react";
+import { BookOpen, FileText, Upload, Search, Network, NotebookPen, Plus, Link2, PanelLeftClose, PanelRightClose, Download, X, BookMarked, Library, ArrowLeftRight } from "lucide-react";
+import { PDFAnnotationPanel } from "./components/PDFAnnotationPanel";
+import type { PDFAnnotation, NewPDFAnnotationInput } from "./components/pdfTypes";
 import pdfManifest from "./pdf-manifest.json";
-type PDFEntry={path:string;name:string};
-const initialFiles=pdfManifest as PDFEntry[];
-const storageKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
-function readAnnotations(path:string):PDFAnnotation[]{try{return JSON.parse(localStorage.getItem(storageKey(path))||"[]") as PDFAnnotation[]}catch{return []}}
-function fileUrl(path:string){return "/pdfs/"+path.split("/").map(encodeURIComponent).join("/")}
-type LocalUrlMap=Record<string,string>;
-export default function App(){
+
+type PDFEntry={id:string;path:string;name:string;kind:"pdf"};
+type Passage={id:string;text:string};
+type TextBook={id:string;title:string;author:string;language:"ar"|"en";source:string;passages:Passage[];kind:"text"};
+type StudyNote={id:string;title:string;content:string;createdAt:number;updatedAt:number;linkedPassages:string[];links:string[];tags:string[]};
+type AppData={books:TextBook[];notes:StudyNote[]};
+const initialFiles=(pdfManifest as {path:string;name:string}[]).map(x=>({...x,id:x.path,kind:"pdf" as const}));
+const DATA_KEY="pdf-study-lab:workspace:v1";
+const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
+const uid=()=>crypto.randomUUID();
+function loadData():AppData{try{const raw=localStorage.getItem(DATA_KEY);if(raw)return JSON.parse(raw) as AppData}catch{}return{books:[],notes:[]}}
+function normalizeArabic(s:string){return s.normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي")}
+function App(){
  const [files,setFiles]=useState<PDFEntry[]>(initialFiles);
- const [selected,setSelected]=useState(initialFiles[0]?.path??"");
- const [annotationsByFile,setAnnotationsByFile]=useState<Record<string,PDFAnnotation[]>>({});
- const [localUrls,setLocalUrls]=useState<LocalUrlMap>({});
- const [uploadMessage,setUploadMessage]=useState("");
+ const [data,setData]=useState<AppData>(()=>loadData());
+ const [selectedSource,setSelectedSource]=useState<string>(initialFiles[0]?.id??"");
+ const [selectedNote,setSelectedNote]=useState<string>("");
+ const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
  const [search,setSearch]=useState("");
- const annotations=annotationsByFile[selected]??[];
- useEffect(()=>{if(selected&&!Object.prototype.hasOwnProperty.call(annotationsByFile,selected))setAnnotationsByFile(current=>({...current,[selected]:readAnnotations(selected)}))},[selected,annotationsByFile]);
- const save=(next:PDFAnnotation[])=>{setAnnotationsByFile(current=>({...current,[selected]:next}));localStorage.setItem(storageKey(selected),JSON.stringify(next))};
- const add=(input:NewPDFAnnotationInput)=>{const now=Date.now();save([...annotations,{...input,id:crypto.randomUUID(),createdAt:now,updatedAt:now} as PDFAnnotation])};
- const update=(id:string,updates:{text?:string;x?:number;y?:number;w?:number;h?:number;fontSize?:number})=>save(annotations.map(item=>item.id===id?{...item,...updates,updatedAt:Date.now()} as PDFAnnotation:item));
- const remove=(id:string)=>save(annotations.filter(item=>item.id!==id));
- const upload=(event:React.ChangeEvent<HTMLInputElement>)=>{const picked=Array.from(event.target.files??[]).filter(file=>file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf"));if(!picked.length)return;const additions=picked.map(file=>({path:`local:${crypto.randomUUID()}`,name:file.name,url:URL.createObjectURL(file)}));setFiles(current=>[...current,...additions.map(({path,name})=>({path,name}))]);setLocalUrls(current=>({...current,...Object.fromEntries(additions.map(({path,url})=>[path,url]))}));setSelected(additions[0]!.path);setUploadMessage("Local uploads are temporary. For permanent PDFs, place files in public/pdfs and run npm run pdfs:scan.")};
- const selectedFile=files.find(file=>file.path===selected);
- const visibleFiles=files.filter(file=>`${file.name} ${file.path}`.toLowerCase().includes(search.trim().toLowerCase()));
- const activeUrl=selected.startsWith("local:")?localUrls[selected]??"":selected?fileUrl(selected):"";
- return <main className="app-shell">
-  <header className="topbar"><div className="brand"><BookOpen size={22}/><div><strong>PDF Study Lab</strong><small>Independent PDF reader & annotation sandbox</small></div></div><label className="upload-button"><Upload size={15}/> Add local PDF<input type="file" accept="application/pdf,.pdf" multiple onChange={upload} hidden/></label></header>
-  <section className="workspace"><aside className="library"><div className="section-title"><FileText size={15}/> PDF LIBRARY <span className="file-count">{files.length}</span></div>
-   <input className="library-search" type="search" placeholder="Search PDFs…" aria-label="Search PDFs" value={search} onChange={event=>setSearch(event.target.value)}/>
-   {files.length===0?<p className="empty">No PDFs found in public/pdfs. Add PDFs to that folder; the library is rebuilt automatically when the dev server starts or the site builds.</p>:visibleFiles.length===0?<p className="empty">No matching PDFs.</p>:visibleFiles.map(file=><button key={file.path} className={selected===file.path?"file active":"file"} onClick={()=>setSelected(file.path)} title={file.path}><FileText size={16}/><span><strong>{file.name}</strong><small>{file.path.includes("/")?file.path.slice(0,file.path.lastIndexOf("/")):"PDF library"}</small></span></button>)}
-   <div className="hint">All PDFs under <code>public/pdfs/</code> are indexed automatically on dev startup and production builds. You can also run <code>npm run pdfs:scan</code> manually.</div>{uploadMessage&&<p className="upload-message">{uploadMessage}</p>}
-  </aside><div className="viewer">{selected&&activeUrl?<PDFAnnotationPanel key={selected} pdfUrl={activeUrl} pdfFilename={selectedFile?.name??selected} annotations={annotations} onAddAnnotation={add} onUpdateAnnotation={update} onDeleteAnnotation={remove} onUndoAnnotation={()=>save(annotations.slice(0,-1))} onClearAnnotations={()=>save([])}/>:<div className="empty-view"><FileText size={42}/><h2>Choose a PDF to begin</h2><p>Drop PDFs into <code>public/pdfs</code>, or use Add local PDF.</p></div>}</div></section>
+ const [draftTitle,setDraftTitle]=useState("");
+ const [draftText,setDraftText]=useState("");
+ const [showImporter,setShowImporter]=useState(false);
+ const [importTitle,setImportTitle]=useState("");
+ const [importAuthor,setImportAuthor]=useState("");
+ const [importText,setImportText]=useState("");
+ const [split,setSplit]=useState(true);
+ const [localUrls,setLocalUrls]=useState<Record<string,string>>({});
+ const [annotationsByFile,setAnnotationsByFile]=useState<Record<string,PDFAnnotation[]>>({});
+ const [uploadMessage,setUploadMessage]=useState("");
+ useEffect(()=>{localStorage.setItem(DATA_KEY,JSON.stringify(data))},[data]);
+ const allBooks=data.books;
+ const selectedBook=allBooks.find(b=>b.id===selectedSource);
+ const selectedFile=files.find(f=>f.id===selectedSource);
+ const activeNote=data.notes.find(n=>n.id===selectedNote);
+ const passages=selectedBook?.passages??[];
+ const visibleNotes=useMemo(()=>data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search))),[data.notes,search]);
+ const saveNote=(note:StudyNote)=>setData(d=>({...d,notes:d.notes.some(n=>n.id===note.id)?d.notes.map(n=>n.id===note.id?note:n):[note,...d.notes]}));
+ const createNote=()=>{const n:StudyNote={id:uid(),title:"Untitled note",content:"",createdAt:Date.now(),updatedAt:Date.now(),linkedPassages:[],links:[],tags:[]};saveNote(n);setSelectedNote(n.id);setMode("study")};
+ const updateActive=(patch:Partial<StudyNote>)=>{if(!activeNote)return;saveNote({...activeNote,...patch,updatedAt:Date.now()})};
+ const linkPassage=(p:Passage)=>{if(!activeNote)return;updateActive({linkedPassages:Array.from(new Set([...activeNote.linkedPassages,p.id]))})};
+ const importBook=()=>{if(!importTitle.trim()||!importText.trim())return;const book:TextBook={id:uid(),title:importTitle.trim(),author:importAuthor.trim(),language:/[\u0600-\u06FF]/.test(importText)?"ar":"en",source:"user-import",kind:"text",passages:importText.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(text=>({id:uid(),text}))};setData(d=>({...d,books:[book,...d.books]}));setSelectedSource(book.id);setImportTitle("");setImportAuthor("");setImportText("");setShowImporter(false);setMode("study")};
+ const upload=(event:React.ChangeEvent<HTMLInputElement>)=>{const picked=Array.from(event.target.files??[]).filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));if(!picked.length)return;const additions=picked.map(file=>({id:"local:"+uid(),path:"local:"+uid(),name:file.name,kind:"pdf" as const,url:URL.createObjectURL(file)}));setFiles(c=>[...c,...additions.map(({url,...f})=>f)]);setLocalUrls(c=>({...c,...Object.fromEntries(additions.map(f=>[f.id,f.url]))}));setSelectedSource(additions[0]!.id);setUploadMessage("Local PDF uploads are temporary. Add permanent PDFs under public/pdfs.");};
+ const annotations=annotationsByFile[selectedSource]??[];
+ const readAnnotations=(path:string)=>{try{return JSON.parse(localStorage.getItem(annotationKey(path))||"[]") as PDFAnnotation[]}catch{return []}};
+ useEffect(()=>{if(selectedFile&&!Object.prototype.hasOwnProperty.call(annotationsByFile,selectedSource))setAnnotationsByFile(c=>({...c,[selectedSource]:readAnnotations(selectedFile.path)}))},[selectedSource,selectedFile,annotationsByFile]);
+ const saveAnnotations=(next:PDFAnnotation[])=>{setAnnotationsByFile(c=>({...c,[selectedSource]:next}));localStorage.setItem(annotationKey(selectedFile?.path??selectedSource),JSON.stringify(next))};
+ const addAnnotation=(input:NewPDFAnnotationInput)=>{const now=Date.now();saveAnnotations([...annotations,{...input,id:uid(),createdAt:now,updatedAt:now} as PDFAnnotation])};
+ const updateAnnotation=(id:string,patch:{text?:string;x?:number;y?:number;w?:number;h?:number;fontSize?:number})=>saveAnnotations(annotations.map(a=>a.id===id?{...a,...patch,updatedAt:Date.now()} as PDFAnnotation:a));
+ const deleteAnnotation=(id:string)=>saveAnnotations(annotations.filter(a=>a.id!==id));
+ const noteLinks=(note:StudyNote)=>{const wiki=Array.from(note.content.matchAll(/\[\[([^\]]+)\]\]/g)).map(m=>m[1]!.trim());return data.notes.filter(n=>n.id!==note.id&&(note.links.includes(n.id)||wiki.some(w=>w.toLowerCase()===n.title.toLowerCase())))};
+ const graphNodes=data.notes;
+ const graphEdges=graphNodes.flatMap(n=>noteLinks(n).filter(target=>n.id<target.id).map(target=>({a:n.id,b:target.id})));
+ const exportNotes=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="study-lab-backup.json";a.click();URL.revokeObjectURL(url)};
+ return <main className="app-shell knowledge-shell">
+  <header className="topbar">
+   <div className="brand"><BookOpen size={22}/><div><strong>Study Lab</strong><small>Personal knowledge workspace</small></div></div>
+   <nav className="main-nav">{(["library","study","graph","search"] as const).map(m=><button key={m} className={mode===m?"nav-active":""} onClick={()=>setMode(m)}>{m==="library"?<Library size={14}/>:m==="study"?<NotebookPen size={14}/>:m==="graph"?<Network size={14}/>:<Search size={14}/>}<span>{m}</span></button>)}</nav>
+   <div className="top-actions"><button title="Export workspace backup" onClick={exportNotes}><Download size={15}/></button><button className="upload-button" onClick={()=>setShowImporter(true)}><Plus size={15}/> Import text</button><label className="upload-button"><Upload size={15}/> Add PDF<input type="file" accept="application/pdf,.pdf" multiple onChange={upload} hidden/></label></div>
+  </header>
+  {mode==="library"&&<section className="library-page">
+   <div className="page-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h1>Library</h1><p>Books, PDFs and source material in one place.</p></div><button className="primary-action" onClick={()=>setShowImporter(true)}><Plus size={15}/> Add a text</button></div>
+   <div className="library-grid">{allBooks.map(b=><button className="library-card" key={b.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen/><strong>{b.title}</strong><span>{b.author||"Unknown author"} · {b.passages.length} passages</span><small>{b.language.toUpperCase()} · Imported text</small></button>)}{files.map(f=><button className="library-card" key={f.id} onClick={()=>{setSelectedSource(f.id);setMode("study")}}><FileText/><strong>{f.name}</strong><span>{f.path}</span><small>PDF source</small></button>)}</div>
+   {!allBooks.length&&!files.length&&<p className="empty">Your library is empty. Import text or add PDFs to get started.</p>}
+  </section>}
+  {mode==="study"&&<section className="study-workspace">
+   <aside className="study-sidebar"><div className="sidebar-heading"><span>VAULT</span><button onClick={createNote} title="New note"><Plus size={15}/></button></div><input className="library-search" placeholder="Filter notes…" value={search} onChange={e=>setSearch(e.target.value)}/><div className="sidebar-section">NOTES · {visibleNotes.length}</div>{visibleNotes.map(n=><button key={n.id} className={selectedNote===n.id?"note-row selected":"note-row"} onClick={()=>setSelectedNote(n.id)}><NotebookPen size={14}/><span>{n.title}</span></button>)}<div className="sidebar-section">SOURCES · {allBooks.length+files.length}</div>{allBooks.map(b=><button key={b.id} className={selectedSource===b.id?"note-row selected":"note-row"} onClick={()=>setSelectedSource(b.id)}><BookOpen size={14}/><span>{b.title}</span></button>)}{files.map(f=><button key={f.id} className={selectedSource===f.id?"note-row selected":"note-row"} onClick={()=>setSelectedSource(f.id)}><FileText size={14}/><span>{f.name}</span></button>)}</aside>
+   <section className="study-main">
+    <div className="study-toolbar"><div><span className="eyebrow">STUDY DESK</span><strong>{selectedBook?.title??selectedFile?.name??"Choose a source"}</strong></div><div className="toolbar-actions"><button onClick={()=>setSplit(v=>!v)} title="Toggle split view"><ArrowLeftRight size={15}/>{split?"Split view":"Single view"}</button><button onClick={createNote}><Plus size={15}/> New note</button></div></div>
+    <div className={split?"split-panes":"split-panes single-pane"}>
+     <section className="source-pane"><div className="pane-heading"><span>ORIGINAL SOURCE</span><BookOpen size={14}/></div>
+      {selectedBook?<div className="matn-scroll" dir="auto"><h2 className={selectedBook.language==="ar"?"arabic-text":""}>{selectedBook.title}</h2>{selectedBook.author&&<p className="source-author">{selectedBook.author}</p>}{passages.map((p,i)=><article className="passage" key={p.id}><div className="passage-actions"><span>{i+1}</span>{activeNote&&<button onClick={()=>linkPassage(p)} title="Link passage to active note"><Link2 size={13}/></button>}</div><p dir="auto" className={selectedBook.language==="ar"?"arabic-text":""}>{p.text}</p></article>)}</div>:selectedFile?<div className="pdf-pane"><PDFAnnotationPanel key={selectedFile.id} pdfUrl={selectedFile.id.startsWith("local:")?localUrls[selectedFile.id]??"":"/pdfs/"+selectedFile.path.split("/").map(encodeURIComponent).join("/")} pdfFilename={selectedFile.name} annotations={annotations} onAddAnnotation={addAnnotation} onUpdateAnnotation={updateAnnotation} onDeleteAnnotation={deleteAnnotation} onUndoAnnotation={()=>saveAnnotations(annotations.slice(0,-1))} onClearAnnotations={()=>saveAnnotations([])}/></div>:<div className="empty-view"><BookOpen size={36}/><p>Select a source from the sidebar or import text.</p></div>}
+     </section>
+     {split&&<section className="notebook-pane"><div className="pane-heading"><span>PERSONAL NOTEBOOK</span><NotebookPen size={14}/></div>{activeNote?<div className="note-editor"><input className="note-title-input" value={activeNote.title} onChange={e=>updateActive({title:e.target.value})} placeholder="Note title"/><div className="note-meta">Autosaved locally · {activeNote.linkedPassages.length} linked passages · Use [[Note title]] to link notes</div><textarea className="note-content" value={activeNote.content} onChange={e=>updateActive({content:e.target.value})} placeholder="Write your explanation, benefits, evidences and reflections here…&#10;&#10;Use [[Another note]] to create a wiki-style link."/><div className="linked-section"><strong>LINKED PASSAGES</strong>{activeNote.linkedPassages.map(id=>{const p=allBooks.flatMap(b=>b.passages).find(x=>x.id===id);return p?<div className="linked-passage" key={id}>{p.text.slice(0,180)}…</div>:null})}<strong>LINKED NOTES</strong>{noteLinks(activeNote).map(n=><button key={n.id} onClick={()=>setSelectedNote(n.id)} className="linked-note"><Link2 size={12}/>{n.title}</button>)}</div></div>:<div className="empty-view"><NotebookPen size={36}/><p>Select a note or create one to begin writing.</p><button className="primary-action" onClick={createNote}><Plus size={14}/> Create note</button></div>}</section>}
+    </div>
+   </section>
+  </section>}
+  {mode==="graph"&&<section className="graph-page"><div className="page-heading"><div><p className="eyebrow">YOUR KNOWLEDGE NETWORK</p><h1>Graph view</h1><p>Notes become connected as you link them with [[wiki links]] or explicit references.</p></div><span className="graph-count">{graphNodes.length} notes · {graphEdges.length} connections</span></div>{graphNodes.length?<div className="graph-canvas"><svg viewBox="0 0 900 560" role="img" aria-label="Notes graph">{graphEdges.map(e=>{const a=graphNodes.findIndex(n=>n.id===e.a),b=graphNodes.findIndex(n=>n.id===e.b);const pos=(i:number)=>({x:110+(i*173)%680,y:90+(i*107)%390});const p=pos(a),q=pos(b);return <line key={e.a+e.b} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="currentColor" opacity=".35"/>})}{graphNodes.map((n,i)=>{const x=110+(i*173)%680,y=90+(i*107)%390;return <g key={n.id} className="graph-node" onClick={()=>{setSelectedNote(n.id);setMode("study")}}><circle cx={x} cy={y} r="9"/><text x={x+15} y={y+4}>{n.title.slice(0,25)}</text></g>})}</svg></div>:<div className="empty-view"><Network size={40}/><h2>Your graph starts with notes</h2><p>Create notes and connect them using [[wiki links]].</p><button className="primary-action" onClick={createNote}><Plus size={14}/> Create first note</button></div>}</section>}
+  {mode==="search"&&<section className="search-page"><div className="page-heading"><div><p className="eyebrow">GLOBAL SEARCH</p><h1>Search your knowledge</h1><p>Search note titles, note content and imported book passages.</p></div></div><div className="global-search"><Search size={20}/><input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search Arabic or English…"/></div><div className="search-results">{data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content).includes(normalizeArabic(search))).map(n=><button key={n.id} onClick={()=>{setSelectedNote(n.id);setMode("study")}}><NotebookPen size={16}/><span><strong>{n.title}</strong><small>{n.content.slice(0,180)}</small></span></button>)}{allBooks.flatMap(b=>b.passages.filter(p=>search&&normalizeArabic(p.text).includes(normalizeArabic(search))).map(p=><button key={p.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen size={16}/><span><strong>{b.title}</strong><small>{p.text.slice(0,180)}</small></span></button>))}</div></section>}
+  {showImporter&&<div className="modal-backdrop" onClick={()=>setShowImporter(false)}><div className="import-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><h2>Import a text</h2><button onClick={()=>setShowImporter(false)}><X size={18}/></button></div><p>Paste a structured text or plain text. Each non-empty line becomes a navigable passage for now.</p><input value={importTitle} onChange={e=>setImportTitle(e.target.value)} placeholder="Book title"/><input value={importAuthor} onChange={e=>setImportAuthor(e.target.value)} placeholder="Author (optional)"/><textarea value={importText} onChange={e=>setImportText(e.target.value)} placeholder="Paste Arabic or English text here…"/><button className="primary-action" onClick={importBook} disabled={!importTitle.trim()||!importText.trim()}>Import into library</button></div></div>}
  </main>
 }
+export default App;
