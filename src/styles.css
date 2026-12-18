@@ -95,3 +95,10 @@ button,input,textarea,select{accent-color:var(--gold)}
 .graph-controls button{display:grid;place-items:center;width:28px;height:27px;background:var(--surface);border:1px solid var(--espresso);color:var(--gold)}
 .graph-controls button:hover{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
 .graph-controls span{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+
+.note-history{display:flex;flex-direction:column;gap:7px;padding:10px;background:var(--surface);border:1px solid var(--espresso)}
+.note-history>strong{color:var(--gold);font-size:9px;letter-spacing:.13em}
+.note-history>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px}
+.note-history>div span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-history button{padding:5px 8px;border:1px solid var(--espresso);color:var(--gold);font-size:10px}
+.note-history button:hover{background:var(--espresso);border-color:var(--gold);color:var(--parchment)}
