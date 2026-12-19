@@ -47,7 +47,16 @@ export function ImageOcrImport({onExtracted}:Props){
   setService(result);
   setChecking(false);
  },[]);
- useEffect(()=>{\n  void refreshService();\n  const timer=window.setInterval(()=>{void refreshService()},5000);\n  return()=>window.clearInterval(timer);\n },[refreshService]);\n\n const copySetupCommand=async()=>{\n  try{await navigator.clipboard.writeText("bash scripts/start-ocr.sh");setMessage("Command copied. Run it in a terminal opened at the repository root.");}\n  catch{window.prompt("Copy this command and run it from the repository root","bash scripts/start-ocr.sh");}\n };
+ useEffect(()=>{
+  void refreshService();
+  const timer=window.setInterval(()=>{void refreshService()},5000);
+  return()=>window.clearInterval(timer);
+ },[refreshService]);
+
+ const copySetupCommand=async()=>{
+  try{await navigator.clipboard.writeText("bash scripts/start-ocr.sh");setMessage("Command copied. Run it in a terminal opened at the repository root.");}
+  catch{window.prompt("Copy this command and run it from the repository root","bash scripts/start-ocr.sh");}
+ };
 
  const run=async(files:File[])=>{
   if(!files.length)return;
