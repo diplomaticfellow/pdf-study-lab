@@ -49,6 +49,9 @@ fn library_root(app: &AppHandle) -> Result<PathBuf, String> {
     read_root(app)?.ok_or_else(|| "No Study Lab library folder has been selected yet.".to_string())
 }
 
+fn has_pdf_header(bytes: &[u8]) -> bool {
+    bytes.len() >= 5 && bytes.windows(5).take(1024).any(|window| window == b"%PDF-")
+}
 fn safe_id(id: &str) -> Result<&str, String> {
     if id.is_empty() || id.len() > 80 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err("Invalid document identifier.".to_string());
@@ -142,10 +145,10 @@ fn save_library_document(
     if !name.to_lowercase().ends_with(".pdf") {
         return Err("Only PDF documents can be added to the Study Lab library.".to_string());
     }
-    if original_bytes.len() < 5 || !original_bytes.starts_with(b"%PDF-") {
+    if !has_pdf_header(&original_bytes) {
         return Err("The selected source file does not appear to be a valid PDF.".to_string());
     }
-    if reading_bytes.len() < 5 || !reading_bytes.starts_with(b"%PDF-") {
+    if !has_pdf_header(&reading_bytes) {
         return Err("The generated reading copy is invalid; the original has not been added.".to_string());
     }
 
@@ -240,6 +243,12 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    #[test]
+    fn pdf_header_is_accepted_with_a_small_leading_offset() {
+        assert!(has_pdf_header(b"%PDF-1.7"));
+        assert!(has_pdf_header(b"\\xef\\xbb\\xbf%PDF-1.7"));
+        assert!(!has_pdf_header(b"not a PDF"));
+    }
     #[test]
     fn safe_document_ids_reject_path_traversal() {
         assert!(safe_id("abc123-def").is_ok());
