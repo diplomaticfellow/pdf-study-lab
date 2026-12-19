@@ -1,5 +1,5 @@
 export type WorkspacePayload={books:unknown[];notes:unknown[]};
-export type StoredLocalPDF={id:string;name:string;blob:Blob;addedAt:number};
+export type StoredLocalPDF={id:string;name:string;blob:Blob;originalBlob?:Blob;addedAt:number};
 const DB_NAME="study-lab-workspace";
 const DB_VERSION=2;
 const STORE="documents";
