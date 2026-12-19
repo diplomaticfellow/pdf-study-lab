@@ -16,32 +16,27 @@ The model publisher reports strong Arabic/English handwriting results, but its h
 
 ## Fedora setup
 
-From the repository root:
+From the repository root, run:
 
 ```bash
-python3 -m venv services/ocr/.venv
-source services/ocr/.venv/bin/activate
-python -m pip install --upgrade pip
+bash scripts/start-ocr.sh
 ```
 
-Install PyTorch first. Choose the build that matches your hardware on the official selector:
+This creates `services/ocr/.venv`, installs the CPU-only PyTorch build and the service dependencies, then starts the API. Leave the terminal open while using handwritten OCR in the browser. The browser checks the service automatically every five seconds.
+
+The script defaults to CPU PyTorch so it works on a machine without an NVIDIA GPU. CPU inference is slow. For regular handwritten-page batches, a compatible NVIDIA GPU is strongly recommended. To use CUDA instead, choose the correct PyTorch command/index URL for your driver and CUDA version from the official selector:
 
 https://pytorch.org/get-started/locally/
 
-For CPU-only:
+Then either install that PyTorch build into `services/ocr/.venv` yourself, or run the launcher with the selected index URL and force a reinstall:
 
 ```bash
-python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+TORCH_INDEX_URL="https://download.pytorch.org/whl/<your-cuda-build>" FORCE_REINSTALL_TORCH=1 bash scripts/start-ocr.sh
 ```
 
-Then install the service dependencies and start it:
+Replace the placeholder with the exact index URL provided by the PyTorch selector. Do not guess the CUDA build.
 
-```bash
-python -m pip install -r services/ocr/requirements.txt
-python -m uvicorn services.ocr.app:app --host 127.0.0.1 --port 8765
-```
-
-The first start downloads the model from Hugging Face into the normal local Hugging Face cache. It is a large download and requires sufficient RAM/VRAM. CPU inference works but is slower. A CUDA GPU is strongly recommended for regular handwritten page batches.
+The first server launch downloads the pinned model from Hugging Face into the normal local Hugging Face cache (approximately 7.5 GB). The HTTP server starts first; `/health` reports `loading` while the model downloads/loads and `ready` when inference can begin.
 
 ## Lower-memory model
 
@@ -64,4 +59,4 @@ The publisher warns that quantization can materially reduce recognition quality 
 curl http://127.0.0.1:8765/health
 ```
 
-The Study Lab import screen checks this endpoint before enabling handwritten OCR. No cloud OCR provider or API key is used.
+The Study Lab import screen checks this endpoint before enabling handwritten OCR and distinguishes an offline server from a model that is still loading or has failed. No cloud OCR provider or API key is used.
