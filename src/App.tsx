@@ -329,11 +329,94 @@ function App(){
    let knowledgeGraphPositions:Record<string,{x:number;y:number}>={};
    try{knowledgeGraphPositions=JSON.parse(localStorage.getItem("pdf-study-lab:knowledge-graph-positions:v1")??"{}")}catch{}
    const zip=new JSZip();
-   zip.file("workspace.json",JSON.stringify({schemaVersion:4,...data,pdfAnnotations,pdfStudyMetadata,graphPositions,knowledgeGraphPositions,localPDFs:localPDFs.map(({id,name,addedAt})=>({id,name,addedAt}))},null,2));
-   for(const pdf of localPDFs)zip.file("pdfs/"+pdf.id+".pdf",pdf.blob,{compression:"STORE"});
-   const blob=await zip.generateAsync({type:"blob"});
-   const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="study-lab-backup.zip";a.click();URL.revokeObjectURL(url);
-  }catch(error){window.alert(error instanceof Error?error.message:"Could not create the workspace backup.")}
+   const folders=data.folders??DEFAULT_VAULT_FOLDERS;
+   const folderById=new Map(folders.map(folder=>[folder.id,folder]));
+   const folderPathFor=(id:string,seen=new Set<string>()):string=>{
+    const folder=folderById.get(id)??folderById.get(DEFAULT_FOLDER_BY_ROLE.evergreen);
+    if(!folder)return "06 - Main Notes";
+    if(seen.has(folder.id))return safeVaultFileName(folder.name);
+    const next=new Set(seen);next.add(folder.id);
+    return folder.parentId?folderPathFor(folder.parentId,next)+"/"+safeVaultFileName(folder.name):safeVaultFileName(folder.name);
+   };
+   folders.forEach(folder=>{zip.folder(folderPathFor(folder.id));});
+   const usedMarkdownPaths=new Set<string>();
+   const allocateMarkdownPath=(folderPath:string,title:string)=>{
+    const base=safeVaultFileName(title);let filename=base,index=2,path=folderPath+"/"+filename+".md";
+    while(usedMarkdownPaths.has(path)){filename=base+" ("+index+")";index++;path=folderPath+"/"+filename+".md";}
+    usedMarkdownPaths.add(path);return path;
+   };
+   const notePaths=new Map<string,string>();
+   for(const note of data.notes){
+    const folderId=note.folderId??DEFAULT_FOLDER_BY_ROLE[note.role??"evergreen"];
+    notePaths.set(note.id,allocateMarkdownPath(folderPathFor(folderId),note.title));
+   }
+   const bookPaths=new Map<string,string>();
+   for(const book of allBooks)bookPaths.set(book.id,allocateMarkdownPath(folderPathFor(DEFAULT_FOLDER_BY_ROLE.source),book.title));
+   const usedAttachmentPaths=new Set<string>();
+   const vaultPdfPaths:Record<string,string>={};
+   for(const file of files){
+    setUploadMessage("Building vault · adding "+file.name);
+    const base=safeVaultFileName(file.name);let filename=base,index=2,path="Attachments/"+filename;
+    while(usedAttachmentPaths.has(path)){const extension=base.toLowerCase().endsWith(".pdf")?".pdf":"";const stem=extension?base.slice(0,-4):base;filename=stem+" ("+index+")"+extension;index++;path="Attachments/"+filename;}
+    usedAttachmentPaths.add(path);
+    const url=file.id.startsWith("local:")?localUrls[file.id]:"/pdfs/"+file.path.split("/").map(encodeURIComponent).join("/");
+    if(!url)throw new Error("The local PDF "+file.name+" has not finished loading. Reopen the workspace and retry the export.");
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("Could not include PDF "+file.name+" in the portable vault (HTTP "+response.status+").");
+    zip.file(path,await response.blob(),{compression:"STORE"});
+    vaultPdfPaths[file.id]=path;
+   }
+   const resolvePointer=(uri:string,label:string):string=>{
+    const pointer=parsePointer(uri);
+    if(!pointer)return uri;
+    if(pointer.scheme==="note"){
+     const targetPath=notePaths.get(pointer.noteId)??bookPaths.get(pointer.noteId);
+     if(!targetPath)return uri;
+     return targetPath.replace(/\.md$/,"")+(pointer.blockId?"#^"+pointer.blockId:"");
+    }
+    if(pointer.scheme==="pdf"){
+     const targetPath=vaultPdfPaths[pointer.pdfId];
+     return targetPath?targetPath+"#page="+pointer.page:uri;
+    }
+    return uri;
+   };
+   for(const note of data.notes){
+    const role=note.role??"evergreen";
+    const folderId=note.folderId??DEFAULT_FOLDER_BY_ROLE[role];
+    const tags=(note.tagIds??[]).map(id=>data.notes.find(tag=>tag.id===id&&tag.role==="tag")).filter((tag):tag is StudyNote=>Boolean(tag));
+    const body=htmlToMarkdown(note.content,resolvePointer);
+    const metadata=[
+     "---",
+     "studyLabId: "+yamlQuote(note.id),
+     "title: "+yamlQuote(note.title),
+     "type: "+yamlQuote(role),
+     "folder: "+yamlQuote(folderPathFor(folderId)),
+     "tags:",
+     ...(tags.length?tags.map(tag=>"  - "+yamlQuote(tag.title)):["  []"]),
+     ...(note.status?["maturity: "+yamlQuote(note.status)]:[]),
+     ...(role==="template"?["templateFor: "+yamlQuote(note.templateFor??"evergreen")]:[]),
+     "createdAt: "+yamlQuote(new Date(note.createdAt).toISOString()),
+     "updatedAt: "+yamlQuote(new Date(note.updatedAt).toISOString()),
+     "---"
+    ].join("\n");
+    const tagLinks=tags.length?"\n\n## Topics\n\n"+tags.map(tag=>"- [["+((notePaths.get(tag.id)??tag.title).replace(/\.md$/,""))+"|"+tag.title+"]]") .join("\n"):"";
+    zip.file(notePaths.get(note.id)!,metadata+"\n\n# "+note.title+"\n\n"+body+tagLinks+"\n");
+   }
+   for(const book of allBooks){
+    const markdownPath=bookPaths.get(book.id)!;
+    const metadata=["---","studyLabId: "+yamlQuote(book.id),"type: source-book","author: "+yamlQuote(book.author||"Unknown"),"language: "+yamlQuote(book.language),"source: "+yamlQuote(book.source),...(book.science?["science: "+yamlQuote(book.science)]:[]),...(book.subScience?["subScience: "+yamlQuote(book.subScience)]:[]),...(book.stage?["stage: "+yamlQuote(book.stage)]:[]),...(book.edition?["edition: "+yamlQuote(book.edition)]:[]),...(book.sourceUrl?["sourceUrl: "+yamlQuote(book.sourceUrl)]:[]),"---"].join("\n");
+    const passagesMarkdown=book.passages.map((passage,index)=>"## Passage "+(index+1)+"\n\n"+passage.text+"\n\n^"+passage.id).join("\n\n");
+    zip.file(markdownPath,metadata+"\n\n# "+book.title+"\n\n"+passagesMarkdown+"\n");
+   }
+   zip.file("README.md","# Study Lab · Obsidian-compatible vault\n\nThis archive contains ordinary Markdown notes, wikilinks, tag notes, index notes, source-book notes and PDF attachments. Open the extracted folder as a vault in Obsidian or another Markdown editor.\n\nThe six default folders separate rough notes, source material, tags, indexes, templates and main evergreen notes. Tags are notes linked from other notes; indexes are curated notes that you write and maintain.\n\nPDF files are in the Attachments folder. The app-specific .study-lab/workspace.json preserves Study Lab relationships, PDF annotation geometry, metadata and local-PDF restore information. Restore this ZIP in Study Lab to recover those annotations.\n\nThis is a portable snapshot, not live two-way sync with the browser database. Export again after making changes in Study Lab.\n");
+   zip.file(".obsidian/app.json",JSON.stringify({newFileLocation:"folder",newFileFolderPath:folderPathFor(DEFAULT_FOLDER_BY_ROLE.evergreen)},null,2));
+   zip.file(".obsidian/templates.json",JSON.stringify({folder:folderPathFor(DEFAULT_FOLDER_BY_ROLE.template)},null,2));
+   const backup={schemaVersion:5,...data,pdfAnnotations,pdfStudyMetadata,graphPositions,knowledgeGraphPositions,localPDFs:localPDFs.map(pdf=>({id:pdf.id,name:pdf.name,addedAt:pdf.addedAt,archivePath:vaultPdfPaths["local:"+pdf.id]})),vaultPdfPaths};
+   zip.file(".study-lab/workspace.json",JSON.stringify(backup,null,2));
+   const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:5}});
+   const url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download="study-lab-obsidian-vault.zip";anchor.click();URL.revokeObjectURL(url);
+   setUploadMessage("Portable Markdown vault exported · "+data.notes.length+" notes · "+allBooks.length+" source books · "+files.length+" PDFs. Extract the ZIP and open that folder as a vault in Obsidian.");
+  }catch(error){window.alert(error instanceof Error?error.message:"Could not export the portable vault.")}
  };
  const restoreWorkspace=async(file:File)=>{
   try{
