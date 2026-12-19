@@ -17,7 +17,7 @@ interface Props{
  onRegisterPointer?:(uri:string,label:string,previewText?:string)=>void;onEmbedPointer?:(uri:string,label:string,previewText?:string,previewImage?:string)=>void;onOpenPointer?:(uri:string)=>void;focusPointer?:string|null;focusPage?:number|null;
  studyMetadata:PDFStudyMetadata;onStudyMetadataChange:(metadata:PDFStudyMetadata)=>void;
 }
-const COLORS=[{id:"#9A641F",label:"Antique gold"},{id:"#590810",label:"Deep crimson"},{id:"#3F6D48",label:"Forest sage"},{id:"#70442B",label:"Dark umber"},{id:"#24617C",label:"Ink blue"}] as const;
+const COLORS=[{id:"#7aa2f7",label:"Blue"},{id:"#bb9af7",label:"Violet"},{id:"#9ece6a",label:"Green"},{id:"#e0af68",label:"Amber"},{id:"#f7768e",label:"Pink"}] as const;
 const TOOL_BUTTONS:{id:PDFToolMode;label:string;glyph:string;Icon?:React.ComponentType<{size?:number}>}[]=[
  {id:"select",label:"Select / move",glyph:"",Icon:MousePointer},
  {id:"highlight",label:"Highlight passage",glyph:"",Icon:Highlighter},
@@ -36,7 +36,7 @@ type RevisionLayer="marked"|"symbols"|"ticks"|"memorise"|"folded";
 export function PDFAnnotationPanel(props:Props){
  const {pdfUrl,pdfFilename,pdfId,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,onOpenPin,pointerBacklinks,studyMetadata,onStudyMetadataChange,onRegisterPointer,onEmbedPointer,onOpenPointer,focusPointer,focusPage}=props;
  const [activeTool,setActiveTool]=useState<PDFToolMode>("select");
- const [activeColor,setActiveColor]=useState("#9A641F");
+ const [activeColor,setActiveColor]=useState("#7aa2f7");
  const [activeStars,setActiveStars]=useState<1|2|3|4|5|6|7>(1);
  const [activeArrowStars,setActiveArrowStars]=useState<0|1|2|3>(0);
  const imageInputRef=useRef<HTMLInputElement|null>(null);
