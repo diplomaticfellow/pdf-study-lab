@@ -12,8 +12,8 @@ async function checkOCRService(){
  const controller=new AbortController(),timer=window.setTimeout(()=>controller.abort(),2500);
  try{
   const response=await fetch(OCR_SERVICE+"/health",{signal:controller.signal});
-  if(!response.ok)return{ready:false,model:"",error:"Local OCR service returned HTTP "+response.status};
-  const data=await response.json() as {ready?:boolean;model?:string;error?:string};
+  if(!response.ok)return{ready:false,status:"error",model:"",error:"Local OCR service returned HTTP "+response.status};
+  const data=await response.json() as {ready?:boolean;status?:string;model?:string;error?:string};
   return{ready:Boolean(data.ready),status:data.status??(data.ready?"ready":"loading"),model:data.model??"",error:data.error};
  }catch{
   return{ready:false,status:"offline",model:"",error:"The local Python OCR server is not running."};
