@@ -1,6 +1,210 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tauri::{AppHandle, Manager};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LibraryDocument {
+    id: String,
+    name: String,
+    added_at: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct DocumentStudyData {
+    pins: Vec<Value>,
+    marks: Vec<Value>,
+    next_pin_number: u64,
+}
+
+fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("library-root.json"))
+}
+
+fn read_root(app: &AppHandle) -> Result<Option<PathBuf>, String> {
+    let path = config_path(app)?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let value: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let root = value.get("root").and_then(Value::as_str)
+        .ok_or_else(|| "The saved library location is invalid. Choose a library folder again.".to_string())?;
+    let root = PathBuf::from(root);
+    if !root.is_dir() {
+        return Err("The saved library folder cannot be found. Choose the folder again; its files have not been deleted.".to_string());
+    }
+    Ok(Some(root))
+}
+
+fn library_root(app: &AppHandle) -> Result<PathBuf, String> {
+    read_root(app)?.ok_or_else(|| "No Study Lab library folder has been selected yet.".to_string())
+}
+
+fn safe_id(id: &str) -> Result<&str, String> {
+    if id.is_empty() || id.len() > 80 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Invalid document identifier.".to_string());
+    }
+    Ok(id)
+}
+
+fn write_json_safely<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    let parent = path.parent().ok_or_else(|| "Invalid storage path.".to_string())?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+    serde_json::to_writer_pretty(&mut temp, value).map_err(|e| e.to_string())?;
+    temp.persist(path).map_err(|e| e.error.to_string())?;
+    Ok(())
+}
+
+fn index_path(root: &Path) -> PathBuf {
+    root.join("library-index.json")
+}
+
+fn read_index(root: &Path) -> Result<Vec<LibraryDocument>, String> {
+    let path = index_path(root);
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&raw).map_err(|e| format!("Could not read the library index: {e}"))
+}
+
+#[tauri::command]
+fn get_library_root(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(read_root(&app)?.map(|path| path.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+fn set_library_root(app: AppHandle, path: String) -> Result<String, String> {
+    let root = PathBuf::from(path);
+    if !root.exists() {
+        fs::create_dir_all(&root).map_err(|e| format!("Could not create library folder: {e}"))?;
+    }
+    if !root.is_dir() {
+        return Err("Select a folder, not a file.".to_string());
+    }
+    let root = root.canonicalize().map_err(|e| e.to_string())?;
+    fs::create_dir_all(root.join("documents")).map_err(|e| e.to_string())?;
+    let config = config_path(&app)?;
+    write_json_safely(&config, &serde_json::json!({ "root": root.to_string_lossy() }))?;
+    if !index_path(&root).exists() {
+        write_json_safely(&index_path(&root), &Vec::<LibraryDocument>::new())?;
+    }
+    Ok(root.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn list_library_documents(app: AppHandle) -> Result<Vec<LibraryDocument>, String> {
+    read_index(&library_root(&app)?)
+}
+
+#[tauri::command]
+fn save_library_document(
+    app: AppHandle,
+    name: String,
+    original_bytes: Vec<u8>,
+    reading_bytes: Vec<u8>,
+) -> Result<LibraryDocument, String> {
+    if !name.to_lowercase().ends_with(".pdf") {
+        return Err("Only PDF documents can be added to the Study Lab library.".to_string());
+    }
+    if original_bytes.len() < 5 || !original_bytes.starts_with(b"%PDF-") {
+        return Err("The selected source file does not appear to be a valid PDF.".to_string());
+    }
+    if reading_bytes.len() < 5 || !reading_bytes.starts_with(b"%PDF-") {
+        return Err("The generated reading copy is invalid; the original has not been added.".to_string());
+    }
+
+    let root = library_root(&app)?;
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let folder = root.join("documents").join(&id);
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+
+    let write_result = (|| -> Result<(), String> {
+        fs::write(folder.join("original.pdf"), original_bytes).map_err(|e| e.to_string())?;
+        fs::write(folder.join("reading.pdf"), reading_bytes).map_err(|e| e.to_string())?;
+        write_json_safely(&folder.join("study.json"), &DocumentStudyData::default())?;
+        let added_at = SystemTime::now().duration_since(UNIX_EPOCH)
+            .map_err(|e| e.to_string())?.as_millis() as u64;
+        let document = LibraryDocument { id: id.clone(), name: name.clone(), added_at };
+        let mut index = read_index(&root)?;
+        index.push(document);
+        write_json_safely(&index_path(&root), &index)?;
+        Ok(())
+    })();
+
+    if let Err(error) = write_result {
+        let _ = fs::remove_dir_all(&folder);
+        return Err(error);
+    }
+
+    let index = read_index(&root)?;
+    index.into_iter().find(|item| item.id == id)
+        .ok_or_else(|| "The PDF was saved, but the library index could not be refreshed.".to_string())
+}
+
+#[tauri::command]
+fn read_library_pdf(app: AppHandle, id: String, kind: String) -> Result<Vec<u8>, String> {
+    let id = safe_id(&id)?;
+    let filename = match kind.as_str() {
+        "original" => "original.pdf",
+        "reading" => "reading.pdf",
+        _ => return Err("Invalid PDF version requested.".to_string()),
+    };
+    fs::read(library_root(&app)?.join("documents").join(id).join(filename))
+        .map_err(|e| format!("Could not read the stored PDF: {e}"))
+}
+
+#[tauri::command]
+fn load_document_study_data(app: AppHandle, id: String) -> Result<DocumentStudyData, String> {
+    let id = safe_id(&id)?;
+    let path = library_root(&app)?.join("documents").join(id).join("study.json");
+    if !path.exists() {
+        return Ok(DocumentStudyData::default());
+    }
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&raw).map_err(|e| format!("Could not read saved annotations: {e}"))
+}
+
+#[tauri::command]
+fn save_document_study_data(
+    app: AppHandle,
+    id: String,
+    pins: Vec<Value>,
+    marks: Vec<Value>,
+    next_pin_number: u64,
+) -> Result<(), String> {
+    let id = safe_id(&id)?;
+    let folder = library_root(&app)?.join("documents").join(id);
+    if !folder.is_dir() {
+        return Err("This document is not present in the selected Study Lab library.".to_string());
+    }
+    let data = DocumentStudyData { pins, marks, next_pin_number };
+    write_json_safely(&folder.join("study.json"), &data)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            get_library_root,
+            set_library_root,
+            list_library_documents,
+            save_library_document,
+            read_library_pdf,
+            load_document_study_data,
+            save_document_study_data
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Study Lab");
 }
