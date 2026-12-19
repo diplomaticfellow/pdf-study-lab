@@ -34,7 +34,7 @@ function symbolPath(page:PDFPage,annotation:PDFSymbolAnnotation,pageWidth:number
 async function textBoxPngBytes(annotation:Extract<PDFAnnotation,{type:"text"}>,width:number,boxHeight:number,availableHeight:number):Promise<{bytes:Uint8Array;height:number}|null>{
  if(typeof document==="undefined")return null;
  try{
-  const scale=3,padding=Math.max(0,annotation.padding??0),fontSize=Math.max(5,Math.min(96,annotation.fontSize??14));
+  const scale=3,padding=Math.max(annotation.quote?7:0,annotation.padding??0),fontSize=Math.max(5,Math.min(96,annotation.fontSize??14));
   const hasArabic=/[\u0600-\u06FF]/.test(annotation.text);
   const timestamp=annotation.lectureSeconds!==undefined?"L"+(annotation.lessonNumber??"")+" · "+(annotation.lectureTimestampFormatted??""):"";
   const reference=/^\d+$/.test(annotation.referenceNumber??"")?annotation.referenceNumber!:"";
@@ -67,6 +67,7 @@ async function textBoxPngBytes(annotation:Extract<PDFAnnotation,{type:"text"}>,w
   const context=canvas.getContext("2d");if(!context)return null;context.scale(scale,scale);
   const backgroundOpacity=Math.max(0,Math.min(1,annotation.backgroundOpacity??0));
   if(backgroundOpacity>0){context.fillStyle=annotation.backgroundColor||"#fff0c8";context.globalAlpha=backgroundOpacity;context.fillRect(0,0,width,renderHeight);context.globalAlpha=1}
+  if(annotation.quote){context.fillStyle=annotation.color;context.globalAlpha=.9;context.fillRect(hasArabic?width-3:0,0,3,renderHeight);context.globalAlpha=1}
   context.font=fontSpec(fontSize);context.fillStyle=annotation.textColor||"#171310";context.direction=hasArabic?"rtl":"ltr";
   const align=annotation.textAlign||(hasArabic?"right":"left");context.textAlign=align;
   const textX=align==="center"?width/2:align==="right"?width-padding:padding;
