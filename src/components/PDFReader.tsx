@@ -198,7 +198,7 @@ function PageSurface({
     let renderTask: { cancel: () => void } | null = null;
     const render = async () => {
       try {
-        const viewport = page.getViewport({ scale: width / page.view[2] * zoom });
+        const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
         const canvas = canvasRef.current;
         if (!canvas) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -390,7 +390,7 @@ function PageSurface({
           else if (mark.type === "bracket") visual = <div className="reader-mark-bracket" style={{ borderColor: mark.color }}/>;
           else if (mark.type === "crop") visual = <div className="reader-mark-area" style={{ borderColor: mark.color }}/>;
           else if (mark.type === "underline") {
-            const left = (mark.x1 ?? .1) <= (mark.x2 ?? .2) ? 0 : bounds.w * width;
+            const left = ((mark.x1 ?? .1) - bounds.x) * width;
             const top = ((mark.y1 ?? .5) - bounds.y) * height;
             const lineWidth = Math.max(2, Math.hypot(((mark.x2 ?? .2) - (mark.x1 ?? .1)) * width, ((mark.y2 ?? mark.y1 ?? .5) - (mark.y1 ?? .5)) * height));
             const angle = Math.atan2(((mark.y2 ?? mark.y1 ?? .5) - (mark.y1 ?? .5)) * height, ((mark.x2 ?? .2) - (mark.x1 ?? .1)) * width) * 180 / Math.PI;
@@ -447,6 +447,7 @@ export function PDFReader({
   const initialPage = useRef(pageNumber);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [pageSizes, setPageSizes] = useState<{ width: number; height: number }[]>([]);
+  const [pageProxies, setPageProxies] = useState<PDFPageProxy[]>([]);
   const [containerWidth, setContainerWidth] = useState(900);
   const [zoom, setZoom] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -464,6 +465,7 @@ export function PDFReader({
     let destroy: (() => Promise<void>) | undefined;
     setPdf(null);
     setPageSizes([]);
+    setPageProxies([]);
     setLoading(true);
     setError("");
     const load = async () => {
@@ -476,13 +478,14 @@ export function PDFReader({
         const document = await task.promise;
         if (cancelled) { await task.destroy(); return; }
         setPdf(document);
-        const sizes = await Promise.all(Array.from({ length: document.numPages }, async (_, index) => {
+        const loadedPages = await Promise.all(Array.from({ length: document.numPages }, async (_, index) => {
           const page = await document.getPage(index + 1);
           const viewport = page.getViewport({ scale: 1 });
-          return { width: viewport.width, height: viewport.height };
+          return { page, size: { width: viewport.width, height: viewport.height } };
         }));
         if (cancelled) return;
-        setPageSizes(sizes);
+        setPageProxies(loadedPages.map(item => item.page));
+        setPageSizes(loadedPages.map(item => item.size));
         setLoading(false);
       } catch (cause) {
         if (!cancelled) {
@@ -542,7 +545,6 @@ export function PDFReader({
   };
 
   const pageMarks = marks.filter(mark => mark.page === pageNumber);
-  const selectedMark = marks.find(mark => mark.id === selectedMarkId) ?? null;
 
   const revisionPages = useMemo(() => {
     const grouped = new Map<number, PDFMark[]>();
@@ -672,7 +674,7 @@ export function PDFReader({
             const currentPage = index + 1;
             const rendered = renderedPageSizes[index]!;
             return <div key={currentPage} ref={element => { pageRefs.current[currentPage] = element; }} className="reader-page-slot">
-              <PageSurface pageNumber={currentPage} page={pdf.getPage(index + 1) as unknown as PDFPageProxy}
+              <PageSurface pageNumber={currentPage} page={pageProxies[index]!}
                 width={rendered.width} height={rendered.height} zoom={zoom} scrollRoot={scrollRef.current}
                 pins={pins.filter(pin => pin.page === currentPage)} marks={marks.filter(mark => mark.page === currentPage)}
                 activeTool={activeTool} activeColor={activeColor} starCount={starCount} isAddingPin={isAddingPin}
@@ -698,10 +700,6 @@ export function PDFReader({
                 aria-label={mark.locked ? "Unlock annotation" : "Lock annotation"} onClick={() => onUpdateMark(mark.id, { locked: !mark.locked })}>
                 {mark.locked ? <Lock size={13}/> : <Unlock size={13}/>}
               </button>}
-              {mark.type === "text" && <button type="button" title="Edit text" onClick={() => {
-                const target = pageRefs.current[mark.page];
-                target?.scrollIntoView({ behavior: "smooth", block: "center" });
-              }}><Pencil size={13}/></button>}
               <button type="button" title="Delete annotation" onClick={() => { onDeleteMark(mark.id); if (selectedMarkId === mark.id) setSelectedMarkId(null); }}><Trash2 size={13}/></button>
             </div>)}
           </div>
