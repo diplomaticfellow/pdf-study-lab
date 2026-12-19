@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 
-export type KnowledgeNode={id:string;label:string;detail?:string;kind:"note"|"pdf"|"mark"|"crop"|"block"|"passage"|"book"};
+export type KnowledgeNode={id:string;label:string;detail?:string;kind:"note"|"pdf"|"mark"|"crop"|"block"|"passage"|"book"|"media"};
 export type KnowledgeEdge={source:string;target:string};
 type Point={x:number;y:number};
 type Props={nodes:KnowledgeNode[];edges:KnowledgeEdge[];onOpen:(id:string)=>void};
@@ -50,7 +50,7 @@ export function KnowledgeGraph({nodes,edges,onOpen}:Props){
   event.currentTarget.setPointerCapture(event.pointerId);
  };
  const changeZoom=(delta:number)=>setZoom(value=>Math.max(.45,Math.min(2.3,value+delta)));
- const color=(kind:KnowledgeNode["kind"])=>kind==="note"?"#b98c4e":kind==="pdf"?"#6f91a5":kind==="crop"?"#c28d39":kind==="mark"?"#8b775a":kind==="block"?"#6c9d9a":kind==="passage"?"#7f9b75":"#a58bba";
+ const color=(kind:KnowledgeNode["kind"])=>kind==="note"?"#b98c4e":kind==="pdf"?"#6f91a5":kind==="crop"?"#c28d39":kind==="mark"?"#8b775a":kind==="block"?"#6c9d9a":kind==="passage"?"#7f9b75":kind==="media"?"#b18ec3":"#a58bba";
  const nodeById=new Map(visibleNodes.map(node=>[node.id,node]));
  return <div className="knowledge-graph">
   <div className="graph-controls"><button type="button" onClick={()=>changeZoom(.15)} title="Zoom in">+</button><span>{Math.round(zoom*100)}%</span><button type="button" onClick={()=>changeZoom(-.15)} title="Zoom out">−</button><button type="button" onClick={()=>{setZoom(1);setPan({x:0,y:0})}} title="Reset view">Reset</button><span>{visibleNodes.length} items · {edges.length} links</span></div>
@@ -61,7 +61,7 @@ export function KnowledgeGraph({nodes,edges,onOpen}:Props){
      {visibleNodes.map(node=>{
       const p=nodePositions[node.id]!,fill=color(node.kind);
       return <g key={node.id} className="knowledge-graph-node" onPointerDown={event=>beginNode(event,node)} style={{cursor:"grab"}}>
-       {node.kind==="pdf"?<rect x={p.x-9} y={p.y-9} width="18" height="18" rx="3" fill={fill}/>:node.kind==="crop"?<rect x={p.x-12} y={p.y-8} width="24" height="16" rx="2" fill="none" stroke={fill} strokeWidth="2"/>:node.kind==="mark"?<polygon points={`${p.x},${p.y-11} ${p.x+11},${p.y} ${p.x},${p.y+11} ${p.x-11},${p.y}`} fill={fill}/>:node.kind==="passage"?<rect x={p.x-8} y={p.y-8} width="16" height="16" rx="7" fill={fill}/>:node.kind==="block"?<rect x={p.x-7} y={p.y-7} width="14" height="14" rx="2" fill={fill}/>:<circle cx={p.x} cy={p.y} r={node.kind==="note"?10:8} fill={fill}/>}
+       {node.kind==="pdf"?<rect x={p.x-9} y={p.y-9} width="18" height="18" rx="3" fill={fill}/>:node.kind==="crop"?<rect x={p.x-12} y={p.y-8} width="24" height="16" rx="2" fill="none" stroke={fill} strokeWidth="2"/>:node.kind==="mark"?<polygon points={`${p.x},${p.y-11} ${p.x+11},${p.y} ${p.x},${p.y+11} ${p.x-11},${p.y}`} fill={fill}/>:node.kind==="passage"?<rect x={p.x-8} y={p.y-8} width="16" height="16" rx="7" fill={fill}/>:node.kind==="block"?<rect x={p.x-7} y={p.y-7} width="14" height="14" rx="2" fill={fill}/>:node.kind==="media"?<circle cx={p.x} cy={p.y} r="9" fill="none" stroke={fill} strokeWidth="3"/>:<circle cx={p.x} cy={p.y} r={node.kind==="note"?10:8} fill={fill}/>}
        <text x={p.x+17} y={p.y+4} fill="currentColor" fontSize="13" pointerEvents="none">{node.label.slice(0,36)}</text>
        <title>{node.detail?node.label+" · "+node.detail:node.label}</title>
       </g>;
@@ -69,6 +69,6 @@ export function KnowledgeGraph({nodes,edges,onOpen}:Props){
     </g>
    </svg>}
   </div>
-  <p className="graph-legend"><span>● Notes</span><span>■ PDFs</span><span>◆ Marks & pins</span><span>▱ Crops</span><span>▰ Note blocks / passages</span><span>● Books</span> Drag nodes to arrange them. Click a node to open its source.</p>
+  <p className="graph-legend"><span>● Notes</span><span>■ PDFs</span><span>◆ Marks & pins</span><span>▱ Crops</span><span>▰ Note blocks / passages</span><span>● Books</span><span>◉ Media timestamps</span> Drag nodes to arrange them. Click a node to open its source.</p>
  </div>;
 }
