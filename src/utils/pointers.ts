@@ -75,7 +75,7 @@ export function parsePointer(uri:string):KnowledgePointer|null{
 export function pointerLabel(pointer:KnowledgePointer):string{
  if(pointer.scheme==="note")return pointer.blockId?"Note block":"Note";
  if(pointer.scheme==="media")return "Media · "+Math.floor(pointer.seconds)+"s";
- if("selection"in pointer)return "PDF quote · p. "+pointer.page;
+ if("start"in pointer&&"end"in pointer)return "PDF quote · p. "+pointer.page;
  if("rect"in pointer)return "PDF crop · p. "+pointer.page;
  if("annotationId"in pointer)return "PDF annotation · p. "+pointer.page;
  return "PDF page "+pointer.page;
@@ -152,7 +152,6 @@ export function extractNoteReferences(noteId:string,html:string):PointerReferenc
    const uri=element.getAttribute("data-pointer-uri")||element.getAttribute("href");
    if(uri&&parsePointer(uri))uris.add(uri);
   });
-  block.textContent?.matchAll(/!??\[\[((?:note|pdf|media):\/\/[^\]]+)\]\]/g);
   const text=block.textContent??"";
   for(const uri of extractPointerTokens(text))uris.add(uri);
   for(const uri of uris)refs.push({source,target:uri,createdAt:Date.now()});
