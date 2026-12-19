@@ -48,6 +48,7 @@ const initialFiles: PDFEntry[] = (pdfManifest as { path: string; name: string }[
 }));
 const legacyAnnotationKey = (path: string) => "pdf-study-lab:annotations:" + path;
 const pinStorageKey = (path: string) => "study-lab:pins:v1:" + path;
+const pinCounterKey = (path: string) => "study-lab:pin-counter:v1:" + path;
 const uid = () => crypto.randomUUID();
 
 function legacyHtmlToText(value: string): string {
@@ -145,7 +146,12 @@ function App() {
 
       const allFiles = [...initialFiles, ...restoredFiles];
       const restoredPins: Record<string, StudyPin[]> = {};
-      for (const file of allFiles) restoredPins[file.id] = readPins(file.path, legacyNotes);
+      for (const file of allFiles) {
+        const pins = readPins(file.path, legacyNotes);
+        restoredPins[file.id] = pins;
+        const storedNext = Number(localStorage.getItem(pinCounterKey(file.path))) || 0;
+        if (storedNext < nextPinNumber(pins)) localStorage.setItem(pinCounterKey(file.path), String(nextPinNumber(pins)));
+      }
 
       setFiles(allFiles);
       setLocalUrls(restoredUrls);
@@ -253,7 +259,9 @@ function App() {
   const placePin = (page: number, x: number, y: number) => {
     if (!selectedFile) return;
     const currentPins = pinsByFile[selectedFile.id] ?? [];
-    const number = nextPinNumber(currentPins);
+    const counterKey = pinCounterKey(selectedFile.path);
+    const number = Math.max(nextPinNumber(currentPins), Number(localStorage.getItem(counterKey)) || 1);
+    localStorage.setItem(counterKey, String(number + 1));
     const now = Date.now();
     const pin: StudyPin = {
       id: uid(),
@@ -474,7 +482,6 @@ function App() {
                   {activePin.noteContent.trim() ? activePin.noteContent : <span className="note-empty">This pin has no note yet.</span>}
                 </div>
                 <footer className="pin-note-actions">
-                  <button type="button" className="danger-text-button" onClick={deletePin}><Trash2 size={14}/> Delete pin</button>
                   <span/>
                   <button type="button" className="primary-button" onClick={() => openPinEditor(dialog.fileId, activePin)}><Pencil size={14}/> Edit note</button>
                 </footer>
