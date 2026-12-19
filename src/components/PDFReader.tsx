@@ -388,7 +388,11 @@ function PageSurface({
           };
           const interactionProps = {
             onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => beginMarkInteraction(event, original),
-            onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => { event.stopPropagation(); onSelectMark(mark.id); }
+            onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => {
+              event.stopPropagation();
+              onSelectMark(mark.id);
+              if (mark.type === "text" && !mark.locked) setEditingTextMarkId(mark.id);
+            }
           };
           let visual: React.ReactNode = null;
           if (mark.type === "highlight") visual = <div className="reader-mark-highlight" style={{ background: mark.color + "66" }}/>;
