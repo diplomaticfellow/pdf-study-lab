@@ -5,3 +5,5 @@ dist/
 .DS_Store
 .env*
 !.env.example
+src-tauri/target/
+src-tauri/gen/
