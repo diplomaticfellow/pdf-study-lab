@@ -493,7 +493,7 @@ function App() {
                     <span className="pin-result-copy">
                       <strong>{result.pin.noteTitle || "Pin " + result.pin.number}</strong>
                       <small>{result.fileName} · page {result.pin.page}</small>
-                      {result.pin.noteContent && <span>{result.pin.noteContent.slice(0, 180)}</span>}
+                      {result.pin.noteContent && <span>{legacyHtmlToText(result.pin.noteContent).slice(0, 180)}</span>}
                     </span>
                   </button>
                 ))}
