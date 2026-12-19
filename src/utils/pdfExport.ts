@@ -17,7 +17,7 @@ function bracketPath(page:PDFPage,x:number,y:number,w:number,h:number,pageWidth:
  line(right,top,right-arm,top);line(right,top,right,bottom);line(right,bottom,right-arm,bottom);
 }
 function symbolPath(page:PDFPage,annotation:PDFSymbolAnnotation,pageWidth:number,pageHeight:number){
- const cx=annotation.x*pageWidth,cy=pageHeight-annotation.y*pageHeight,color=parseHexToRgb(annotation.color),size=17;
+ const cx=annotation.x*pageWidth,cy=pageHeight-annotation.y*pageHeight,color=parseHexToRgb(annotation.color),size=Math.max(8,(annotation.size??.026)*pageHeight);
  const line=(x1:number,y1:number,x2:number,y2:number)=>page.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},thickness:2.2,color,opacity:.98});
  if(annotation.symbol==="tick"){line(cx-size*.5,cy,cx-size*.12,cy-size*.36);line(cx-size*.12,cy-size*.36,cx+size*.55,cy+size*.4);return}
  if(annotation.symbol==="square"){page.drawRectangle({x:cx-size*.55,y:cy-size*.55,width:size*1.1,height:size*1.1,borderColor:color,borderWidth:2,borderOpacity:.98,opacity:0});return}
@@ -95,6 +95,10 @@ export async function buildAnnotatedPdfBytes(originalPdfBytes:ArrayBuffer|Uint8A
    page.drawLine({start:{x:annotation.x1*pageWidth,y:pageHeight-annotation.y1*pageHeight},end:{x:annotation.x2*pageWidth,y:pageHeight-annotation.y2*pageHeight},thickness:2,color,opacity:.9});
   }else if(annotation.type==="bracket"){
    bracketPath(page,annotation.x,annotation.y,annotation.w,annotation.h,pageWidth,pageHeight,color);
+  }else if(annotation.type==="crop"){
+   const left=annotation.x*pageWidth,right=(annotation.x+annotation.w)*pageWidth,top=pageHeight-annotation.y*pageHeight,bottom=pageHeight-(annotation.y+annotation.h)*pageHeight;
+   const line=(x1:number,y1:number,x2:number,y2:number)=>page.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},thickness:1.2,color,dashArray:[4,3],opacity:.9});
+   line(left,top,right,top);line(right,top,right,bottom);line(right,bottom,left,bottom);line(left,bottom,left,top);
   }else if(annotation.type==="symbol"){
    symbolPath(page,annotation,pageWidth,pageHeight);
   }else if(annotation.type==="pin"){
