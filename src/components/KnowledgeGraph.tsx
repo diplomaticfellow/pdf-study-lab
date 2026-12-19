@@ -14,11 +14,17 @@ const defaultPosition=(index:number):Point=>{
 };
 export function KnowledgeGraph({nodes,edges,structureEdges=[],onOpen}:Props){
  const [positions,setPositions]=useState<Record<string,Point>>(loadPositions);
- const [zoom,setZoom]=useState(1);\n const [showStructure,setShowStructure]=useState(false);
+ const [zoom,setZoom]=useState(1);
+ const [showStructure,setShowStructure]=useState(false);
  const [pan,setPan]=useState<Point>({x:0,y:0});
  const drag=useRef<{id?:string;kind:"node"|"pan";clientX:number;clientY:number;origin?:Point;panOrigin?:Point;dragged:boolean}|null>(null);
  const svgRef=useRef<SVGSVGElement|null>(null);
- const visibleNodes=useMemo(()=>{\n  if(showStructure)return nodes;\n  const endpoints=new Set(edges.flatMap(edge=>[edge.source,edge.target]));\n  return nodes.filter(node=>["note","pdf","book"].includes(node.kind)||endpoints.has(node.id));\n },[nodes,edges,showStructure]);\n const visibleEdges=useMemo(()=>showStructure?[...edges,...structureEdges]:edges,[edges,structureEdges,showStructure]);
+ const visibleNodes=useMemo(()=>{
+  if(showStructure)return nodes;
+  const endpoints=new Set(edges.flatMap(edge=>[edge.source,edge.target]));
+  return nodes.filter(node=>["note","pdf","book"].includes(node.kind)||endpoints.has(node.id));
+ },[nodes,edges,showStructure]);
+ const visibleEdges=useMemo(()=>showStructure?[...edges,...structureEdges]:edges,[edges,structureEdges,showStructure]);
  const nodePositions=useMemo(()=>Object.fromEntries(visibleNodes.map((node,index)=>[node.id,positions[node.id]??defaultPosition(index)])),[visibleNodes,positions]);
  useEffect(()=>{localStorage.setItem(positionKey,JSON.stringify(positions))},[positions]);
  const edgeKey=(edge:KnowledgeEdge)=>edge.source+"::"+edge.target;
