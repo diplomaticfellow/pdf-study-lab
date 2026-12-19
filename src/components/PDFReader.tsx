@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist/types/src/display/api";
 import {
   ArrowLeft, MapPin, Minus, Plus, MousePointer, Highlighter, Underline, Brackets,
-  Square, Check, ArrowRight, Star, Type, ImagePlus, Crop, Trash2, Pencil, X, Save,
-  Download, PanelLeft, Lock, Unlock, ChevronDown
+  Square, Check, ArrowRight, Star, Type, ImagePlus, Crop, Trash2, X, Save,
+  Download, PanelLeft, Lock, Unlock
 } from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { StudyPin } from "../utils/pinNotes";
