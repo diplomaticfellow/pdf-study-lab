@@ -16,8 +16,8 @@
         "title": "Study Lab",
         "width": 1440,
         "height": 920,
-        "minWidth": 780,
-        "minHeight": 560,
+        "minWidth": 720,
+        "minHeight": 520,
         "resizable": true,
         "fullscreen": false,
         "center": true
