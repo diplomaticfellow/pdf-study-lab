@@ -12,6 +12,7 @@ import { parseBookJson } from "./utils/bookImport";
 import { parseEpubFile } from "./utils/epubImport";
 import { loadWorkspace, saveWorkspace, loadLocalPDFs, saveLocalPDF } from "./utils/workspaceStorage";
 import {notePointer,pdfPagePointer,pointerUriForAnnotation,parsePointer,extractPointerUrisFromHtml,extractNoteReferences,extractPointerTokens,buildBacklinkIndex,uniqueReferences,parseNoteBlocks,pointerLabel,type PointerReference} from "./utils/pointers";
+import {DEFAULT_VAULT_FOLDERS,DEFAULT_FOLDER_BY_ROLE,normalizeVaultData,safeVaultFileName,htmlToMarkdown,yamlQuote,type NoteRole,type VaultFolder} from "./utils/vault";
 
 type PDFEntry={id:string;path:string;name:string;kind:"pdf"};
 type Passage={id:string;text:string};
@@ -19,8 +20,8 @@ type PassageAnchor={passageId:string;start:number;end:number;quote:string};
 type PDFMarkReference={fileId:string;fileName:string;annotationId:string;page:number;type:string};
 type NoteRevision={id:string;title:string;content:string;savedAt:number};
 type TextBook={id:string;title:string;author:string;language:"ar"|"en";source:string;edition?:string;publisher?:string;year?:string;volume?:string;sourceUrl?:string;science?:string;subScience?:string;stage?:string;passages:Passage[];kind:"text"};
-type StudyNote={id:string;title:string;content:string;createdAt:number;updatedAt:number;pinNumber?:number;pinFileId?:string;parentId?:string;linkedPassages:string[];passageAnchors?:PassageAnchor[];linkedPdfAnnotations?:PDFMarkReference[];revisions?:NoteRevision[];links:string[];tags:string[]};
-type AppData={books:TextBook[];notes:StudyNote[];connections?:PointerReference[]};
+type StudyNote={id:string;title:string;content:string;createdAt:number;updatedAt:number;pinNumber?:number;pinFileId?:string;parentId?:string;linkedPassages:string[];passageAnchors?:PassageAnchor[];linkedPdfAnnotations?:PDFMarkReference[];revisions?:NoteRevision[];links:string[];tags:string[];role?:NoteRole;folderId?:string;tagIds?:string[];templateFor?:Exclude<NoteRole,"template">;status?:"baby"|"child"|"adult"};
+type AppData={books:TextBook[];notes:StudyNote[];connections?:PointerReference[];folders?:VaultFolder[]};
 const initialFiles=(pdfManifest as {path:string;name:string}[]).map(x=>({...x,id:x.path,kind:"pdf" as const}));
 const DATA_KEY="pdf-study-lab:workspace:v1";
 const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
@@ -30,6 +31,13 @@ const migrateAnnotations=(items:PDFAnnotation[])=>items.map(annotation=>annotati
 const uid=()=>crypto.randomUUID();
 type SavedPointerTarget={uri:string;label:string;previewText?:string;previewImage?:string};
 
+function defaultNoteContent(role:NoteRole):string{
+ if(role==="source")return "<h2>Source details</h2><p>Author, title, date, URL, edition or other identifying details.</p><h2>Notes and observations</h2><p></p><h2>My synthesis</h2><p>What did I learn from this source?</p><h2>References</h2><p></p>";
+ if(role==="evergreen")return "<h2>Core idea</h2><p>State one clear, self-contained idea.</p><h2>Explanation</h2><p>Explain it in your own words so it makes sense without reopening the source.</p><h2>References</h2><p></p>";
+ if(role==="index")return "<p>A curated entry point into this topic. Add headings and link the most useful notes with [[. This is an index, not an automatic dump of every backlink.</p><h2>Topics</h2><p></p>";
+ if(role==="rough")return "<p></p>";
+ return "";
+}
 function normalizeArabic(s:string){return s.normalize("NFKC").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/\u0640/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ک/g,"ك").replace(/ی/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim()}
 function App(){
  const [files,setFiles]=useState<PDFEntry[]>(initialFiles);
@@ -78,7 +86,7 @@ function App(){
  const [annotationsByFile,setAnnotationsByFile]=useState<Record<string,PDFAnnotation[]>>({});
  const [studyMetadataByFile,setStudyMetadataByFile]=useState<Record<string,PDFStudyMetadata>>({});
  const [uploadMessage,setUploadMessage]=useState("");
- useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){setData({...value,connections:(value.connections??[]).map(reference=>({...reference,createdAt:reference.createdAt??Date.now()}))});setStorageReady(true)}});return()=>{cancelled=true}},[]);
+ useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){const normalized=normalizeVaultData(value);setData({...normalized,connections:(normalized.connections??[]).map(reference=>({...reference,createdAt:reference.createdAt??Date.now()}))});setStorageReady(true)}});return()=>{cancelled=true}},[]);
  useEffect(()=>{let cancelled=false;loadLocalPDFs().then(items=>{if(cancelled)return;const entries:PDFEntry[]=[];const urls:Record<string,string>={};for(const item of items){const id="local:"+item.id;entries.push({id,path:id,name:item.name,kind:"pdf"});urls[id]=URL.createObjectURL(item.blob)}setFiles(current=>[...current,...entries]);setLocalUrls(current=>({...current,...urls}));}).catch(error=>console.warn("Could not restore locally uploaded PDFs.",error));return()=>{cancelled=true}},[]);
  useEffect(()=>{if(storageReady)void saveWorkspace(data)},[data,storageReady]);
  const allBooks=data.books;
@@ -95,7 +103,9 @@ function App(){
  useEffect(()=>{if(!selectedBook||!focusPassageId)return;requestAnimationFrame(()=>document.getElementById("passage-"+focusPassageId)?.scrollIntoView({block:"center",behavior:"smooth"}))},[selectedBook?.id,focusPassageId]);
  const saveNote=(note:StudyNote)=>setData(d=>({...d,notes:d.notes.some(n=>n.id===note.id)?d.notes.map(n=>n.id===note.id?note:n):[note,...d.notes]}));
  const deleteNote=()=>{if(!activeNote)return;if(!window.confirm("Delete this note permanently from this browser workspace?"))return;const cleaned=Object.fromEntries(files.map(file=>{const list=annotationsByFile[file.id]??readAnnotations(file.path);const next=list.map(a=>a.noteId===activeNote.id?{...a,noteId:undefined}:a);if(next.some((a,i)=>a.noteId!==list[i]?.noteId))localStorage.setItem(annotationKey(file.path),JSON.stringify(next));return [file.id,next]}));setAnnotationsByFile(current=>({...current,...cleaned}));setData(d=>({...d,notes:d.notes.filter(n=>n.id!==activeNote.id).map(n=>n.parentId===activeNote.id?{...n,parentId:activeNote.parentId}:n)}));setSelectedNote("")};
- const createNote=(parentId?:string)=>{const n:StudyNote={id:uid(),title:parentId?"Untitled subnote":"Untitled note",content:"",createdAt:Date.now(),updatedAt:Date.now(),parentId,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[]};saveNote(n);setSelectedNote(n.id);setMode("study")};
+ const createNote=(parentId?:string,role:NoteRole="evergreen",folderId?:string)=>{const parent=parentId?data.notes.find(note=>note.id===parentId):undefined;const resolvedRole=parent?.role??role;const n:StudyNote={id:uid(),title:parentId?"Untitled subnote":resolvedRole==="rough"?"Quick note":resolvedRole==="source"?"Untitled source":resolvedRole==="tag"?"Untitled tag":resolvedRole==="index"?"Untitled index":resolvedRole==="template"?"Untitled template":"Untitled note",content:resolvedRole==="template"?"":defaultNoteContent(resolvedRole),createdAt:Date.now(),updatedAt:Date.now(),parentId,role:resolvedRole,folderId:parent?.folderId??folderId??DEFAULT_FOLDER_BY_ROLE[resolvedRole],templateFor:resolvedRole==="template"?"evergreen":undefined,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[],tagIds:[]};saveNote(n);setSelectedNote(n.id);setMode("study")};
+ const createVaultFolder=()=>{const name=window.prompt("Name this vault folder");if(!name?.trim())return;const id="folder:"+uid();setData(current=>({...current,folders:[...(current.folders??DEFAULT_VAULT_FOLDERS),{id,name:name.trim()}]}))};
+ const createTagForActive=()=>{if(!activeNote)return;const name=window.prompt("Name the new tag note");if(!name?.trim())return;const existing=data.notes.find(note=>note.role==="tag"&&note.title.trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase());if(existing){updateActive({tagIds:Array.from(new Set([...(activeNote.tagIds??[]),existing.id]))});return;}const tag:StudyNote={id:uid(),title:name.trim(),content:"",createdAt:Date.now(),updatedAt:Date.now(),role:"tag",folderId:DEFAULT_FOLDER_BY_ROLE.tag,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[],tagIds:[]};setData(current=>({...current,notes:[tag,...current.notes.map(note=>note.id===activeNote.id?{...note,tagIds:Array.from(new Set([...(note.tagIds??[]),tag.id])),updatedAt:Date.now()}:note)]}));};
  const updateActive=(patch:Partial<StudyNote>)=>{if(!activeNote)return;saveNote({...activeNote,...patch,updatedAt:Date.now()})};
  const snapshotActive=()=>{if(!activeNote)return;const revision:NoteRevision={id:uid(),title:activeNote.title,content:activeNote.content,savedAt:Date.now()};updateActive({revisions:[revision,...(activeNote.revisions??[])].slice(0,20)});setShowHistory(true)};
  const restoreRevision=(revision:NoteRevision)=>{if(!activeNote||!window.confirm("Restore this saved note version? The current text will be replaced."))return;updateActive({title:revision.title,content:revision.content});setShowHistory(false)};
@@ -234,7 +244,8 @@ function App(){
    ...(annotation.type==="text"?extractPointerTokens(annotation.text):[])
   ].filter(target=>parsePointer(target)).map(target=>({source,target,createdAt:annotation.updatedAt}));
  });
- const allReferences=uniqueReferences([...noteReferences,...legacyNoteReferences,...connectionReferences,...annotationReferences]);
+ const tagReferences=data.notes.flatMap(note=>(note.tagIds??[]).map(tagId=>({source:notePointer(note.id),target:notePointer(tagId),createdAt:note.updatedAt})).filter(reference=>data.notes.some(item=>item.id===tagId&&item.role==="tag")));
+ const allReferences=uniqueReferences([...noteReferences,...legacyNoteReferences,...connectionReferences,...annotationReferences,...tagReferences]);
  const graphNodeMap=new Map(graphBaseNodes.map(node=>[node.id,node]));
  for(const reference of allReferences){
   for(const uri of [reference.source,reference.target]){
