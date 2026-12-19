@@ -169,6 +169,7 @@ interface PageSurfaceProps {
   isAddingPin: boolean;
   selectedMarkId: string | null;
   onSelectMark: (id: string | null) => void;
+  onTextMarkPlaced: () => void;
   onPlacePin: (page: number, x: number, y: number) => void;
   onOpenPin: (pin: StudyPin) => void;
   onAddMark: (mark: NewPDFMark) => string;
@@ -177,7 +178,7 @@ interface PageSurfaceProps {
 
 function PageSurface({
   page, pageNumber, width, height, zoom, scrollRoot, pins, marks, activeTool, activeColor,
-  starCount, isAddingPin, selectedMarkId, onSelectMark, onPlacePin, onOpenPin, onAddMark, onUpdateMark
+  starCount, isAddingPin, selectedMarkId, onSelectMark, onTextMarkPlaced, onPlacePin, onOpenPin, onAddMark, onUpdateMark
 }: PageSurfaceProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -326,7 +327,7 @@ function PageSurface({
         fontSize: 16, text: ""
       });
       onSelectMark(id);
-      setActiveTool("select");
+      onTextMarkPlaced();
     } else {
       const symbol = activeTool as PDFMarkSymbol;
       onAddMark({ type: "symbol", page: pageNumber, color: activeColor, x: end.x, y: end.y, symbol, size: .026, stars: symbol === "star" ? starCount : undefined });
@@ -673,7 +674,7 @@ export function PDFReader({
                 width={rendered.width} height={rendered.height} zoom={zoom} scrollRoot={scrollRef.current}
                 pins={pins.filter(pin => pin.page === currentPage)} marks={marks.filter(mark => mark.page === currentPage)}
                 activeTool={activeTool} activeColor={activeColor} starCount={starCount} isAddingPin={isAddingPin}
-                selectedMarkId={selectedMarkId} onSelectMark={setSelectedMarkId} onPlacePin={onPlacePin}
+                selectedMarkId={selectedMarkId} onSelectMark={setSelectedMarkId} onTextMarkPlaced={() => setActiveTool("select")} onPlacePin={onPlacePin}
                 onOpenPin={onOpenPin} onAddMark={onAddMark} onUpdateMark={onUpdateMark}/>
             </div>;
           })}
