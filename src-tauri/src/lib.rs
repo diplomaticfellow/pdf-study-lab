@@ -111,14 +111,13 @@ fn read_index(root: &Path) -> Result<Vec<LibraryDocument>, String> {
         }
     }
     merged.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
-    if !path.exists() || indexed_snapshot_differs(root, &path, &merged) {
+    if !path.exists() || indexed_snapshot_differs(&path, &merged) {
         write_json_safely(&path, &merged)?;
     }
     Ok(merged)
 }
 
-fn indexed_snapshot_differs(root: &Path, path: &Path, merged: &[LibraryDocument]) -> bool {
-    let _ = root;
+fn indexed_snapshot_differs(path: &Path, merged: &[LibraryDocument]) -> bool {
     fs::read_to_string(path)
         .ok()
         .and_then(|raw| serde_json::from_str::<Vec<LibraryDocument>>(&raw).ok())
@@ -304,8 +303,8 @@ mod tests {
         fs::create_dir_all(&document_directory).expect("create document folder");
         fs::write(document_directory.join("reading.pdf"), b"%PDF-1.4").expect("write PDF marker");
         write_json_safely(&document_directory.join("document.json"), &replacement[0]).expect("write document metadata");
-        write_json_safely(&path, &replacement).expect("atomically replace existing index");
-        let restored = read_index(directory.path()).expect("read index");
+        // Simulate a crash after document files were saved but before the library index was updated.
+        let restored = read_index(directory.path()).expect("recover unindexed document");
         assert_eq!(restored.len(), 1);
         assert_eq!(restored[0].id, "doc-456");
         assert_eq!(restored[0].name, "Second book.pdf");
