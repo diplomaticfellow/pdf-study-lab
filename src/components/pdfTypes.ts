@@ -51,6 +51,7 @@ export interface PDFTextAnnotation extends PDFAnnotationMeta {
  bold?:boolean;
  italic?:boolean;
  underline?:boolean;
+ quote?:boolean;
  textColor?:string;
  backgroundColor?:string;
  backgroundOpacity?:number;
