@@ -79,7 +79,7 @@ export function saveNativeStudyData(
   nextPinNumber: number
 ): Promise<void> {
   const previous = pendingStudyWrites.get(id) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(() => invoke("save_document_study_data", {
+  const next = previous.catch(() => undefined).then(() => invoke<void>("save_document_study_data", {
     id,
     pins,
     marks,
