@@ -30,7 +30,7 @@ interface Props {
   onPlacePin: (page: number, x: number, y: number) => void;
   onOpenPin: (pin: StudyPin) => void;
   marks: PDFMark[];
-  onAddMark: (mark: NewPDFMark) => void;
+  onAddMark: (mark: NewPDFMark) => string;
   onUpdateMark: (id: string, patch: Partial<PDFMark>) => void;
   onDeleteMark: (id: string) => void;
   onDeleteAllMarks: () => void;
@@ -171,7 +171,7 @@ interface PageSurfaceProps {
   onSelectMark: (id: string | null) => void;
   onPlacePin: (page: number, x: number, y: number) => void;
   onOpenPin: (pin: StudyPin) => void;
-  onAddMark: (mark: NewPDFMark) => void;
+  onAddMark: (mark: NewPDFMark) => string;
   onUpdateMark: (id: string, patch: Partial<PDFMark>) => void;
 }
 
@@ -186,9 +186,6 @@ function PageSurface({
   const [drawStart, setDrawStart] = useState<{ x: number; y: number } | null>(null);
   const [drawPoint, setDrawPoint] = useState<{ x: number; y: number } | null>(null);
   const [interactionPreview, setInteractionPreview] = useState<PDFMark | null>(null);
-  const [textPosition, setTextPosition] = useState<{ x: number; y: number } | null>(null);
-  const [textDraft, setTextDraft] = useState("");
-  const [editingTextId, setEditingTextId] = useState<string | null>(null);
 
   useEffect(() => {
     const element = frameRef.current;
@@ -254,6 +251,7 @@ function PageSurface({
     onSelectMark(mark.id);
     if (mark.locked) return;
     const target = event.target as HTMLElement;
+    if (target.closest("[contenteditable=true]")) return;
     const handle = target.closest("[data-resize-handle]")?.getAttribute("data-resize-handle") as Handle | null;
     const start = pointFromEvent(event);
     interactionRef.current = {
@@ -322,9 +320,13 @@ function PageSurface({
       if (dx < .008 && dy < .008) return;
       onAddMark({ type: "underline", page: pageNumber, color: activeColor, x1: start.x, y1: start.y, x2: end.x, y2: end.y });
     } else if (activeTool === "text") {
-      setTextPosition(end);
-      setTextDraft("");
-      setEditingTextId(null);
+      const id = onAddMark({
+        type: "text", page: pageNumber, color: activeColor,
+        x: Math.min(end.x, .72), y: Math.min(end.y, .9), w: .26, h: .09,
+        fontSize: 16, text: ""
+      });
+      onSelectMark(id);
+      setActiveTool("select");
     } else {
       const symbol = activeTool as PDFMarkSymbol;
       onAddMark({ type: "symbol", page: pageNumber, color: activeColor, x: end.x, y: end.y, symbol, size: .026, stars: symbol === "star" ? starCount : undefined });
@@ -336,26 +338,6 @@ function PageSurface({
       const point = pointFromEvent(event);
       onPlacePin(pageNumber, point.x, point.y);
     }
-  };
-
-  const saveTextMark = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!textPosition || !textDraft.trim()) return;
-    if (editingTextId) onUpdateMark(editingTextId, { text: textDraft.trim() });
-    else onAddMark({
-      type: "text", page: pageNumber, color: activeColor,
-      x: Math.min(textPosition.x, .66), y: Math.min(textPosition.y, .88), w: .34, h: .12,
-      fontSize: 12, text: textDraft.trim()
-    });
-    setTextPosition(null);
-    setEditingTextId(null);
-  };
-
-  const editTextMark = (mark: PDFMark) => {
-    if (mark.type !== "text") return;
-    setTextPosition({ x: mark.x ?? .08, y: mark.y ?? .08 });
-    setTextDraft(mark.text ?? "");
-    setEditingTextId(mark.id);
   };
 
   const previewRect = drawStart && drawPoint ? {
@@ -392,10 +374,7 @@ function PageSurface({
           };
           const interactionProps = {
             onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => beginMarkInteraction(event, original),
-            onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => {
-              event.stopPropagation();
-              if (mark.type === "text") editTextMark(mark);
-            }
+            onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => { event.stopPropagation(); onSelectMark(mark.id); }
           };
           let visual: React.ReactNode = null;
           if (mark.type === "highlight") visual = <div className="reader-mark-highlight" style={{ background: mark.color + "66" }}/>;
@@ -410,7 +389,19 @@ function PageSurface({
           } else if (mark.type === "symbol") {
             visual = <div className="reader-mark-symbol-visual" style={{ color: mark.color, fontSize: Math.max(14, (Number(mark.size) || .026) * height * 1.1) + "px" }}>{symbolGlyph(mark)}</div>;
           } else if (mark.type === "text") {
-            visual = <div className="reader-mark-text-visual" dir="auto" style={{ color: "#202335", fontSize: (mark.fontSize ?? 12) + "px" }}>{mark.text}</div>;
+            visual = <div className={"reader-mark-text-visual" + (mark.quote ? " quoted" : "")}
+              dir="auto" contentEditable={selected && activeTool === "select" && !mark.locked}
+              suppressContentEditableWarning
+              data-placeholder="Type here…"
+              style={{
+                color: "#202335", fontSize: (mark.fontSize ?? 16) + "px",
+                fontWeight: mark.bold ? 700 : 400, fontStyle: mark.italic ? "italic" : "normal",
+                textDecoration: mark.underline ? "underline" : "none",
+                textAlign: mark.textAlign || "left"
+              }}
+              onInput={event => onUpdateMark(mark.id, { text: event.currentTarget.innerText })}
+              onBlur={event => onUpdateMark(mark.id, { text: event.currentTarget.innerText })}
+            >{mark.text}</div>;
           } else if (mark.type === "image" && mark.src) {
             visual = <img className="reader-mark-image-visual" src={mark.src} alt={mark.alt || "PDF annotation image"}/>;
           }
@@ -440,18 +431,6 @@ function PageSurface({
           onClick={event => { event.stopPropagation(); onOpenPin(pin); }}
           aria-label={"Open note for pin " + pin.number} title={"Pin " + pin.number + " · open note"}>{pin.number}</button>)}
       </div>
-      {textPosition && (
-        <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setTextPosition(null); setEditingTextId(null); } }}>
-          <form className="annotation-text-dialog" onSubmit={saveTextMark}>
-            <header><strong>{editingTextId ? "Edit PDF annotation" : "Add PDF text annotation"}</strong>
-              <button type="button" onClick={() => { setTextPosition(null); setEditingTextId(null); }} aria-label="Close"><X size={17}/></button>
-            </header>
-            <textarea autoFocus dir="auto" value={textDraft} onChange={event => setTextDraft(event.target.value)} placeholder="Write a note on this page…"/>
-            <footer><button type="button" className="quiet-button" onClick={() => { setTextPosition(null); setEditingTextId(null); }}>Cancel</button>
-              <button type="submit" className="primary-button" disabled={!textDraft.trim()}><Save size={14}/> Save annotation</button></footer>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
