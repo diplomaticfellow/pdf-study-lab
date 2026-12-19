@@ -156,6 +156,7 @@ export function PDFAnnotationPanel(props:Props){
  const labelFor=(item:PDFAnnotation)=>{
   const key=safeMetadata.sourceKeys.find(source=>source.id===item.sourceKeyId);
   if(item.type==="text")return item.text;
+  if(item.type==="image")return item.alt?"Image · "+item.alt:"Image annotation";
   if(item.type==="pin")return "Notebook pin #"+(item.number??"?");
   if(item.type==="symbol")return item.symbol==="star"?"★".repeat(item.stars||1):item.symbol==="tick"?"✓":item.symbol==="square"?"□":item.symbol==="arrow"?"➜"+(item.arrowStars?" "+"★".repeat(item.arrowStars):""):item.symbol==="optional-arrow"?"⇢":"M · memorise";
   if(item.type==="bracket")return "Bracketed passage";
