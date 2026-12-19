@@ -14,7 +14,7 @@ interface Props{
  onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
  onDeleteAnnotation:(id:string)=>void;onUndoAnnotation:()=>void;onClearAnnotations:()=>void;minFrameHeight?:string;
  activeNoteId?:string;onLinkAnnotation?:(id:string,noteId:string|null)=>void;onOpenPin:(noteId:string)=>void;
- onRegisterPointer?:(uri:string,label:string,previewText?:string)=>void;onEmbedPointer?:(uri:string,label:string,previewText?:string)=>void;focusPage?:number|null;
+ onRegisterPointer?:(uri:string,label:string,previewText?:string)=>void;onEmbedPointer?:(uri:string,label:string,previewText?:string,previewImage?:string)=>void;onOpenPointer?:(uri:string)=>void;focusPointer?:string|null;focusPage?:number|null;
  studyMetadata:PDFStudyMetadata;onStudyMetadataChange:(metadata:PDFStudyMetadata)=>void;
 }
 const COLORS=[{id:"#9A641F",label:"Antique gold"},{id:"#590810",label:"Deep crimson"},{id:"#3F6D48",label:"Forest sage"},{id:"#70442B",label:"Dark umber"},{id:"#24617C",label:"Ink blue"}] as const;
@@ -34,7 +34,7 @@ const TOOL_BUTTONS:{id:PDFToolMode;label:string;glyph:string;Icon?:React.Compone
 ];
 type RevisionLayer="marked"|"symbols"|"ticks"|"memorise"|"folded";
 export function PDFAnnotationPanel(props:Props){
- const {pdfUrl,pdfFilename,pdfId,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,activeNoteId,onLinkAnnotation,onOpenPin,studyMetadata,onStudyMetadataChange,onRegisterPointer,onEmbedPointer,focusPage}=props;
+ const {pdfUrl,pdfFilename,pdfId,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,activeNoteId,onLinkAnnotation,onOpenPin,studyMetadata,onStudyMetadataChange,onRegisterPointer,onEmbedPointer,onOpenPointer,focusPointer,focusPage}=props;
  const [activeTool,setActiveTool]=useState<PDFToolMode>("select");
  const [activeColor,setActiveColor]=useState("#9A641F");
  const [activeStars,setActiveStars]=useState<1|2|3|4|5|6|7>(1);
@@ -213,7 +213,7 @@ export function PDFAnnotationPanel(props:Props){
   <div ref={scrollContainerRef} className="flex-1 bg-[#1b1613] border border-[#362822] overflow-y-auto overflow-x-auto editorial-scroll p-3 space-y-4" style={{...(minFrameHeight?{minHeight:minFrameHeight}:{}),touchAction:"pan-x pan-y"}}>
    {isLoadingPdf&&<div className="h-full min-h-[240px] flex items-center justify-center text-sm text-[#EFE5D2]/70">Rendering PDF pages…</div>}
    {loadError&&<div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center p-4 gap-2"><p className="text-xs text-[#C28D39]">{loadError}</p><a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-[#EFE5D2] underline">Open PDF directly <ExternalLink size={11}/></a></div>}
-   {pdfDoc&&Array.from({length:numPages},(_,index)=>index+1).map(page=><PDFPageCanvas key={pdfFilename+"-"+page} pdfDoc={pdfDoc} pdfId={pdfId} pageNumber={page} containerWidth={containerWidth} zoom={zoom} defaultAspectRatio={defaultAspectRatio} activeTool={activeTool} activeColor={selectedSourceKey?.color??activeColor} activeStars={activeStars} activeArrowStars={activeArrowStars} annotations={annotations.filter(a=>a.page===page)} currentLessonNumber={0} currentLessonTitle="" liveSeconds={0} playerReady={false} bookmarked={bookmarkedPages.has(page)} onAddAnnotation={addMark} onUpdateText={onUpdateAnnotation} onUpdateAnnotation={onUpdateAnnotation} onDeleteAnnotation={onDeleteAnnotation} onOpenPin={onOpenPin} onRegisterPointer={onRegisterPointer} onEmbedPointer={onEmbedPointer} onJumpToLectureTimestamp={()=>{}} registerPageElement={registerPageElement}/>)}
+   {pdfDoc&&Array.from({length:numPages},(_,index)=>index+1).map(page=><PDFPageCanvas key={pdfFilename+"-"+page} pdfDoc={pdfDoc} pdfId={pdfId} pageNumber={page} containerWidth={containerWidth} zoom={zoom} defaultAspectRatio={defaultAspectRatio} activeTool={activeTool} activeColor={selectedSourceKey?.color??activeColor} activeStars={activeStars} activeArrowStars={activeArrowStars} annotations={annotations.filter(a=>a.page===page)} currentLessonNumber={0} currentLessonTitle="" liveSeconds={0} playerReady={false} bookmarked={bookmarkedPages.has(page)} onAddAnnotation={addMark} onUpdateText={onUpdateAnnotation} onUpdateAnnotation={onUpdateAnnotation} onDeleteAnnotation={onDeleteAnnotation} onOpenPin={onOpenPin} onOpenPointer={onOpenPointer} focusPointer={focusPointer} onRegisterPointer={onRegisterPointer} onEmbedPointer={onEmbedPointer} onJumpToLectureTimestamp={()=>{}} registerPageElement={registerPageElement}/>)}
   </div>
   <div className="flex items-center justify-between bg-[#14100E] border border-[#362822] px-3 py-2 gap-2 flex-shrink-0"><span className="text-xs text-[#EFE5D2]/70 truncate">PDF · {pdfFilename} · {annotations.length} annotations · {safeMetadata.bookmarks.length} folded pages</span><a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-[#C28D39] hover:text-[#EFE5D2] flex-shrink-0">Open PDF <ExternalLink size={12}/></a></div>
  </div>;
