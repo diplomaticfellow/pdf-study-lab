@@ -1,12 +1,26 @@
-import React, { useEffect, useRef } from "react";
-import { Node, mergeAttributes } from "@tiptap/core";
-import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from "@tiptap/react";
+import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {Extension,Node,mergeAttributes} from "@tiptap/core";
+import {EditorContent,NodeViewWrapper,ReactNodeViewRenderer,useEditor,type NodeViewProps} from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
-import { Bold, Italic, Underline as UnderlineIcon, Highlighter, List, ListOrdered, Heading2, Quote, Undo2, Redo2, ImagePlus, Link2 } from "lucide-react";
+import {Bold,Italic,Underline as UnderlineIcon,Highlighter,List,ListOrdered,Heading2,Quote,Undo2,Redo2,ImagePlus,Link2,Eye,Paperclip} from "lucide-react";
+import {notePointer} from "../utils/pointers";
 
-type LinkTarget={id:string;label:string};
-type Props={content:string;onChange:(html:string)=>void;linkTargets?:LinkTarget[];onCreateLink?:(targetId:string)=>void;onOpenReference?:(targetId:string)=>void};
+export type PointerTarget={uri:string;label:string;previewText?:string;previewImage?:string};
+export type PendingPointerEmbed={id:string;uri:string;label:string;previewText?:string;previewImage?:string};
+type Suggestion={from:number;to:number;query:string;embed:boolean};
+
+type Props={
+ noteId:string;
+ content:string;
+ onChange:(html:string)=>void;
+ pointerTargets:PointerTarget[];
+ onOpenPointer:(uri:string)=>void;
+ onCreateReference:(sourceUri:string,targetUri:string)=>void;
+ pendingEmbed?:PendingPointerEmbed|null;
+ focusBlockId?:string|null;
+ onFocusBlockConsumed?:()=>void;
+};
 
 function StudyImageView({node,updateAttributes,selected}:NodeViewProps){
  const resize=useRef<{x:number;width:number}|null>(null);
@@ -16,30 +30,103 @@ function StudyImageView({node,updateAttributes,selected}:NodeViewProps){
   <button type="button" contentEditable={false} title="Drag to resize image" onPointerDown={event=>{event.preventDefault();event.stopPropagation();resize.current={x:event.clientX,width};event.currentTarget.setPointerCapture(event.pointerId)}} onPointerMove={event=>{if(!resize.current)return;const next=Math.max(90,Math.min(1200,resize.current.width+event.clientX-resize.current.x));updateAttributes({width:next})}} onPointerUp={()=>{resize.current=null}} onPointerCancel={()=>{resize.current=null}} style={{position:"absolute",right:3,bottom:3,width:18,height:18,border:"1px solid #87683e",borderRadius:3,background:"#f2e7d5",cursor:"nwse-resize",padding:0}}/>
  </NodeViewWrapper>;
 }
+
 const StudyImage=Node.create({
- name:"studyImage",
- group:"block",
- atom:true,
- draggable:true,
- addAttributes(){return{
-  src:{default:null},alt:{default:"Study image"},width:{default:480}
- }},
- parseHTML(){return [{tag:"img[data-study-image]"}]},
- renderHTML({HTMLAttributes}){return ["img",mergeAttributes(HTMLAttributes,{"data-study-image":"true",style:"width:"+Number(HTMLAttributes.width||480)+"px;max-width:100%;height:auto"})]},
+ name:"studyImage",group:"block",atom:true,draggable:true,
+ addAttributes(){return{src:{default:null},alt:{default:"Study image"},width:{default:480}}},
+ parseHTML(){return[{tag:"img[data-study-image]"}]},
+ renderHTML({HTMLAttributes}){return["img",mergeAttributes(HTMLAttributes,{"data-study-image":"true",style:"width:"+Number(HTMLAttributes.width||480)+"px;max-width:100%;height:auto"})]},
  addNodeView(){return ReactNodeViewRenderer(StudyImageView)}
 });
 
-export function RichNoteEditor({content,onChange,linkTargets=[],onCreateLink,onOpenReference}:Props){
+function PointerLinkView({node,selected}:NodeViewProps){
+ const uri=String(node.attrs.uri||""),label=String(node.attrs.label||uri),embed=Boolean(node.attrs.embed);
+ const previewText=String(node.attrs.previewText||""),previewImage=String(node.attrs.previewImage||"");
+ return <NodeViewWrapper as="span" className={embed?"pointer-embed-node":"pointer-inline-node"} data-pointer-link="true" data-pointer-uri={uri} data-embed={embed?"true":"false"} style={{display:embed?"block":"inline",verticalAlign:"baseline",margin:embed?"12px 0":"0 2px",outline:selected?"1px solid #c28d39":"none",borderRadius:5}}>
+  {embed?<span className="pointer-embed-card">
+   <span className="pointer-embed-heading"><Paperclip size={12}/>{label}</span>
+   {previewImage&&<img className="pointer-embed-image" src={previewImage} alt={label+" crop preview"} draggable={false}/>}
+   {previewText&&<span className="pointer-embed-quote">{previewText}</span>}
+   <span className="pointer-embed-uri">{uri}</span>
+  </span>:<span className="pointer-inline-link" data-pointer-uri={uri}>{label}</span>}
+ </NodeViewWrapper>;
+}
+
+const PointerLink=Node.create({
+ name:"pointerLink",inline:true,group:"inline",atom:true,selectable:true,draggable:true,
+ addAttributes(){return{
+  uri:{default:null},label:{default:"Source"},embed:{default:false},previewText:{default:""},previewImage:{default:""}
+ }},
+ parseHTML(){return[{tag:"span[data-pointer-link='true']"}]},
+ renderHTML({HTMLAttributes}) {
+  const embed=HTMLAttributes.embed===true||HTMLAttributes.embed==="true";
+  const children:unknown[]=[];
+  if(embed){
+   children.push(["span",{class:"pointer-embed-heading"},String(HTMLAttributes.label||"Source")]);
+   if(HTMLAttributes.previewImage)children.push(["img",{class:"pointer-embed-image",src:HTMLAttributes.previewImage,alt:String(HTMLAttributes.label||"Source crop")}]);
+   if(HTMLAttributes.previewText)children.push(["span",{class:"pointer-embed-quote"},String(HTMLAttributes.previewText)]);
+   children.push(["span",{class:"pointer-embed-uri"},String(HTMLAttributes.uri||"")]);
+  }else children.push(String(HTMLAttributes.label||HTMLAttributes.uri||"Source"));
+  return["span",mergeAttributes(HTMLAttributes,{"data-pointer-link":"true","data-pointer-uri":HTMLAttributes.uri,"data-embed":embed?"true":"false","class":embed?"pointer-embed-card":"pointer-inline-link"}),...children] as never;
+ },
+ addNodeView(){return ReactNodeViewRenderer(PointerLinkView)}
+});
+
+const NoteBlockIds=Extension.create({
+ name:"noteBlockIds",
+ addGlobalAttributes(){
+  return[{types:["paragraph","heading","blockquote","listItem"],attributes:{
+   blockId:{default:null,parseHTML:element=>element.getAttribute("data-block-id"),renderHTML:attributes=>attributes.blockId?{"data-block-id":attributes.blockId}:{}}
+  }}];
+ }
+});
+
+function ensureBlockIds(editor:ReturnType<typeof useEditor>){
+ if(!editor)return;
+ let transaction=editor.state.tr,changed=false;
+ editor.state.doc.descendants((node,pos)=>{
+  if(["paragraph","heading","blockquote","listItem"].includes(node.type.name)&&!node.attrs.blockId){
+   transaction=transaction.setNodeMarkup(pos,undefined,{...node.attrs,blockId:crypto.randomUUID()});changed=true;
+  }
+ });
+ if(changed)editor.view.dispatch(transaction);
+}
+
+function matchingTargets(targets:PointerTarget[],query:string){
+ const q=query.trim().toLocaleLowerCase();
+ return targets.filter(target=>!q||target.label.toLocaleLowerCase().includes(q)||target.uri.toLocaleLowerCase().includes(q)).slice(0,12);
+}
+
+export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPointer,onCreateReference,pendingEmbed,focusBlockId,onFocusBlockConsumed}:Props){
  const imageInput=useRef<HTMLInputElement|null>(null);
+ const [suggestion,setSuggestion]=useState<Suggestion|null>(null);
+ const [activeMenuIndex,setActiveMenuIndex]=useState(0);
+ const editorRef=useRef<ReturnType<typeof useEditor>>(null);
+
+ const updateSuggestion=useCallback((editor:NonNullable<ReturnType<typeof useEditor>>)=>{
+  const selection=editor.state.selection;
+  if(!selection.empty){setSuggestion(null);return}
+  const before=selection.$from.parent.textBetween(0,selection.$from.parentOffset,"\n"," ");
+  const match=/(!?)\[\[([^\]]*)$/.exec(before);
+  if(!match){setSuggestion(null);return}
+  setSuggestion({from:selection.from-match[0].length,to:selection.from,query:match[2]??"",embed:match[1]==="!"});
+  setActiveMenuIndex(0);
+ },[]);
+
  const editor=useEditor({
-  extensions:[StarterKit.configure({link:{openOnClick:false,autolink:true,linkOnPaste:true}}),Highlight,StudyImage],
+  extensions:[StarterKit.configure({link:{openOnClick:false,autolink:true,linkOnPaste:true}}),Highlight,StudyImage,PointerLink,NoteBlockIds],
   content,
   immediatelyRender:false,
   editorProps:{attributes:{class:"tiptap-content",dir:"auto",spellcheck:"true","aria-label":"Study note editor"}},
-  onUpdate:({editor})=>onChange(editor.getHTML())
+  onCreate:({editor})=>{requestAnimationFrame(()=>ensureBlockIds(editor))},
+  onUpdate:({editor})=>{onChange(editor.getHTML());updateSuggestion(editor)},
+  onSelectionUpdate:({editor})=>updateSuggestion(editor),
  });
+ editorRef.current=editor;
  useEffect(()=>{if(editor&&editor.getHTML()!==content)editor.commands.setContent(content,{emitUpdate:false})},[editor,content]);
- if(!editor)return <div className="tiptap-loading">Preparing editor…</div>;
+ useEffect(()=>{if(editor)ensureBlockIds(editor)},[editor]);
+ const filteredTargets=useMemo(()=>matchingTargets(pointerTargets,suggestion?.query??""),[pointerTargets,suggestion?.query]);
+
  const insertImage=async(file:File)=>{
   if(!editor)return;
   if(file.size>8*1024*1024){window.alert("Choose an image under 8 MB.");return}
@@ -52,36 +139,84 @@ export function RichNoteEditor({content,onChange,linkTargets=[],onCreateLink,onO
    editor.chain().focus().insertContent({type:"studyImage",attrs:{src,alt:file.name,width:Math.min(620,canvas.width)}}).run();
   }catch(error){window.alert(error instanceof Error?error.message:"Could not insert the image.")}
  };
- const insertReference=(target:LinkTarget)=>{
-  const href="#studyref="+encodeURIComponent(target.id);
-  if(editor.state.selection.empty)editor.chain().focus().insertContent({type:"text",text:target.label,marks:[{type:"link",attrs:{href}}]}).run();
-  else editor.chain().focus().setLink({href}).run();
-  onCreateLink?.(target.id);
+
+ const insertTarget=(target:PointerTarget,embed:boolean,range?:{from:number;to:number})=>{
+  if(!editor)return;
+  const selection=editor.state.selection;
+  const from=range?.from??selection.from,to=range?.to??selection.from;
+  editor.chain().focus().deleteRange({from,to}).insertContent({type:"pointerLink",attrs:{
+   uri:target.uri,label:target.label,embed,previewText:target.previewText??"",previewImage:target.previewImage??""
+  }}).insertContent(" ").run();
+  const blockId=editor.state.selection.$from.parent.attrs.blockId as string|undefined;
+  onCreateReference(notePointer(noteId,blockId),target.uri);
+  setSuggestion(null);
  };
- const handleReferenceClick=(event:React.MouseEvent<HTMLDivElement>)=>{
-  const anchor=(event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#studyref="]');
-  if(!anchor)return;
-  event.preventDefault();
-  try{onOpenReference?.(decodeURIComponent(anchor.getAttribute("href")!.slice("#studyref=".length)))}catch{}
+
+ useEffect(()=>{
+  if(!editor||!pendingEmbed)return;
+  const current=editor.getHTML();
+  const exists=current.includes('data-pointer-uri="'+pendingEmbed.uri.replace(/&/g,"&amp;")+'"');
+  if(exists)return;
+  const target:PointerTarget={uri:pendingEmbed.uri,label:pendingEmbed.label,previewText:pendingEmbed.previewText,previewImage:pendingEmbed.previewImage};
+  insertTarget(target,true);
+ },[editor,pendingEmbed?.id]);
+
+ useEffect(()=>{
+  if(!editor||!focusBlockId)return;
+  let found:{from:number;to:number}|null=null;
+  editor.state.doc.descendants((node,pos)=>{
+   if(found)return false;
+   if(node.attrs.blockId===focusBlockId){found={from:pos,to:pos+node.nodeSize};return false}
+  });
+  if(found){editor.commands.focus();editor.commands.setTextSelection(found.from+1);document.querySelector('[data-block-id="'+CSS.escape(focusBlockId)+'"]')?.scrollIntoView({block:"center",behavior:"smooth"});onFocusBlockConsumed?.();}
+ },[editor,focusBlockId]);
+
+ const handlePointerClick=(event:React.MouseEvent<HTMLDivElement>)=>{
+  const target=(event.target as HTMLElement).closest<HTMLElement>("[data-pointer-uri]");
+  const uri=target?.getAttribute("data-pointer-uri");
+  if(!uri)return;
+  event.preventDefault();event.stopPropagation();onOpenPointer(uri);
+ };
+ const insertPrefix=(embed:boolean)=>{
+  if(!editor)return;
+  editor.chain().focus().insertContent(embed?"![[" : "[[").run();
+ };
+ const openSuggestion=(index:number)=>{
+  const target=filteredTargets[index];if(!target||!suggestion)return;
+  insertTarget(target,suggestion.embed,suggestion);
+ };
+ const handleSuggestionKeys=(event:React.KeyboardEvent)=>{
+  if(!suggestion||!filteredTargets.length)return;
+  if(event.key==="ArrowDown"){event.preventDefault();setActiveMenuIndex(index=>(index+1)%filteredTargets.length)}
+  else if(event.key==="ArrowUp"){event.preventDefault();setActiveMenuIndex(index=>(index-1+filteredTargets.length)%filteredTargets.length)}
+  else if(event.key==="Enter"||event.key==="Tab"){event.preventDefault();openSuggestion(activeMenuIndex)}
+  else if(event.key==="Escape"){event.preventDefault();setSuggestion(null)}
  };
  const tools=[
-  {label:"Bold",icon:<Bold size={14}/>,run:()=>editor.chain().focus().toggleBold().run(),active:editor.isActive("bold")},
-  {label:"Italic",icon:<Italic size={14}/>,run:()=>editor.chain().focus().toggleItalic().run(),active:editor.isActive("italic")},
-  {label:"Underline",icon:<UnderlineIcon size={14}/>,run:()=>editor.chain().focus().toggleUnderline().run(),active:editor.isActive("underline")},
-  {label:"Highlight",icon:<Highlighter size={14}/>,run:()=>editor.chain().focus().toggleHighlight().run(),active:editor.isActive("highlight")},
-  {label:"Heading",icon:<Heading2 size={14}/>,run:()=>editor.chain().focus().toggleHeading({level:2}).run(),active:editor.isActive("heading",{level:2})},
-  {label:"Bullet list",icon:<List size={14}/>,run:()=>editor.chain().focus().toggleBulletList().run(),active:editor.isActive("bulletList")},
-  {label:"Numbered list",icon:<ListOrdered size={14}/>,run:()=>editor.chain().focus().toggleOrderedList().run(),active:editor.isActive("orderedList")},
-  {label:"Quote",icon:<Quote size={14}/>,run:()=>editor.chain().focus().toggleBlockquote().run(),active:editor.isActive("blockquote")},
-  {label:"Undo",icon:<Undo2 size={14}/>,run:()=>editor.chain().focus().undo().run(),active:false},
-  {label:"Redo",icon:<Redo2 size={14}/>,run:()=>editor.chain().focus().redo().run(),active:false}
+  {label:"Bold",icon:<Bold size={14}/>,run:()=>editor?.chain().focus().toggleBold().run(),active:editor?.isActive("bold")},
+  {label:"Italic",icon:<Italic size={14}/>,run:()=>editor?.chain().focus().toggleItalic().run(),active:editor?.isActive("italic")},
+  {label:"Underline",icon:<UnderlineIcon size={14}/>,run:()=>editor?.chain().focus().toggleUnderline().run(),active:editor?.isActive("underline")},
+  {label:"Highlight",icon:<Highlighter size={14}/>,run:()=>editor?.chain().focus().toggleHighlight().run(),active:editor?.isActive("highlight")},
+  {label:"Heading",icon:<Heading2 size={14}/>,run:()=>editor?.chain().focus().toggleHeading({level:2}).run(),active:editor?.isActive("heading",{level:2})},
+  {label:"Bullet list",icon:<List size={14}/>,run:()=>editor?.chain().focus().toggleBulletList().run(),active:editor?.isActive("bulletList")},
+  {label:"Numbered list",icon:<ListOrdered size={14}/>,run:()=>editor?.chain().focus().toggleOrderedList().run(),active:editor?.isActive("orderedList")},
+  {label:"Quote",icon:<Quote size={14}/>,run:()=>editor?.chain().focus().toggleBlockquote().run(),active:editor?.isActive("blockquote")},
+  {label:"Undo",icon:<Undo2 size={14}/>,run:()=>editor?.chain().focus().undo().run(),active:false},
+  {label:"Redo",icon:<Redo2 size={14}/>,run:()=>editor?.chain().focus().redo().run(),active:false}
  ];
- return <div className="rich-editor" onClickCapture={handleReferenceClick}>
-  <div className="rich-toolbar">{tools.map(tool=><button key={tool.label} type="button" title={tool.label} aria-label={tool.label} className={tool.active?"tool-active":""} onMouseDown={event=>event.preventDefault()} onClick={tool.run}>{tool.icon}</button>)}
+ if(!editor)return <div className="tiptap-loading">Preparing editor…</div>;
+ return <div className="rich-editor" onClickCapture={handlePointerClick} onKeyDownCapture={handleSuggestionKeys}>
+  <div className="rich-toolbar">
+   {tools.map(tool=><button key={tool.label} type="button" title={tool.label} aria-label={tool.label} className={tool.active?"tool-active":""} onMouseDown={event=>event.preventDefault()} onClick={tool.run}>{tool.icon}</button>)}
+   <button type="button" title="Insert a link (type [[ to search)" aria-label="Insert link" onMouseDown={event=>event.preventDefault()} onClick={()=>insertPrefix(false)}><Link2 size={14}/></button>
+   <button type="button" title="Embed a source preview (type ![[ to search)" aria-label="Embed source" onMouseDown={event=>event.preventDefault()} onClick={()=>insertPrefix(true)}><Eye size={14}/></button>
    <button type="button" title="Insert an image" aria-label="Insert an image" onMouseDown={event=>event.preventDefault()} onClick={()=>imageInput.current?.click()}><ImagePlus size={14}/></button>
-   {linkTargets.length>0&&<select aria-label="Insert internal reference" title="Link to a note, pin, PDF mark, passage or PDF" defaultValue="" onChange={event=>{const target=linkTargets.find(item=>item.id===event.target.value);if(target)insertReference(target);event.currentTarget.value=""}}><option value="">Link to…</option>{linkTargets.map(target=><option key={target.id} value={target.id}>{target.label}</option>)}</select>}
    <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event=>{const file=event.target.files?.[0];event.currentTarget.value="";if(file)void insertImage(file)}}/>
   </div>
+  {suggestion&&<div className="pointer-suggestion-menu" role="listbox" aria-label="Knowledge pointer suggestions">
+   <div className="pointer-suggestion-heading">{suggestion.embed?"EMBED SOURCE":"LINK SOURCE"} · {suggestion.query||"Recent sources"} <small>↑↓ to choose · Enter to insert</small></div>
+   {filteredTargets.length?filteredTargets.map((target,index)=><button key={target.uri} type="button" role="option" aria-selected={index===activeMenuIndex} className={index===activeMenuIndex?"active":""} onMouseDown={event=>event.preventDefault()} onClick={()=>openSuggestion(index)}><span>{target.label}</span><small>{target.uri}</small></button>):<p>No matching sources.</p>}
+  </div>}
   <EditorContent editor={editor}/>
  </div>;
 }
