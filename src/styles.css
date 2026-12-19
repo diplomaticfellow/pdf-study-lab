@@ -318,3 +318,100 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 
 .reader-mark-lock-control { position: absolute; z-index: 12; top: -25px; right: -2px; display: grid; width: 21px; height: 21px; place-items: center; padding: 0; border: 1px solid #70619a; border-radius: 5px; background: #26243a; color: #d7c8ff; box-shadow: 0 2px 6px #0008; cursor: pointer; }
 .reader-mark-lock-control:hover { border-color: #bb9af7; background: #453961; color: #fff; }
+
+
+/* Readability pass: Firefox at its normal browser zoom should not look miniature. */
+.reader-toolbar { min-height: 66px; gap: 12px; padding: 9px 18px; }
+.reader-back { min-height: 39px; padding: 0 12px; font-size: 13px; }
+.reader-title { font-size: 14px; }
+.reader-controls { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; gap: 7px; }
+.reader-controls>button:not(.add-pin-button) { width: 38px; height: 38px; }
+.reader-page-count, .reader-zoom { font-size: 12px; }
+.reader-zoom { min-width: 42px; }
+.add-pin-button { min-height: 38px; margin-left: 0; padding: 0 12px; font-size: 12px; }
+.reader-controls .revision-toggle { min-height: 38px; padding: 0 11px; font-size: 12px; white-space: nowrap; }
+.annotation-toolbar { gap: 11px; padding: 9px 14px; }
+.annotation-tool-buttons { gap: 6px; }
+.annotation-tool { min-height: 37px; padding: 0 11px; gap: 7px; font-size: 12px; }
+.annotation-color { width: 19px; height: 19px; }
+.annotation-delete-all { width: 37px; height: 37px; }
+.annotation-star-select { min-height: 36px; font-size: 12px; }
+.reader-footer { min-height: 39px; font-size: 12px; padding: 0 18px; }
+.reader-pin { width: 33px; height: 33px; font-size: 13px; }
+.reader-controls .revision-toggle span { display: inline; }
+.reader-content { min-width: 0; }
+.reader-scroll { min-width: 0; }
+.reader-page-slot { max-width: 100%; }
+.reader-page-frame { touch-action: none; }
+.reader-page-frame canvas { max-width: none; }
+.revision-sidebar { width: 245px; min-width: 245px; }
+.revision-sidebar-header strong { font-size: 14px; }
+.revision-sidebar-header small, .revision-description, .revision-bookmark-note { font-size: 11px; }
+.revision-filter { min-height: 37px; font-size: 12px; }
+.revision-glyph { width: 23px; height: 23px; font-size: 14px; }
+.revision-page { min-height: 36px; font-size: 12px; }
+.revision-page small, .revision-empty { font-size: 11px; }
+.annotation-list { max-height: 130px; padding: 9px 14px; }
+.annotation-list-heading { font-size: 11px; }
+.annotation-list-item { min-height: 33px; }
+.annotation-list-item button { min-height: 29px; font-size: 12px; }
+.annotation-list-select { max-width: 300px; }
+.reader-mark-lock-control { width: 25px; height: 25px; top: -29px; }
+.reader-resize-handle { width: 11px; height: 11px; }
+.reader-mark-text-visual { min-width: 100%; min-height: 100%; padding: 7px 9px; overflow: auto; white-space: pre-wrap; }
+.reader-mark-text-visual:empty::before { content: attr(data-placeholder); color: #667085; opacity: .9; }
+.reader-mark-text-visual.quoted { border-left: 4px solid #7aa2f7; border-radius: 2px; background: #ffffffed; padding-left: 12px; font-style: italic; }
+.reader-mark-text-visual[contenteditable=true] { outline: 1px dashed #7aa2f7; outline-offset: 2px; cursor: text; }
+.pdf-text-format-tools { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--border); }
+.pdf-format-label { padding: 0 5px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.pdf-text-format-tools button,
+.pdf-text-format-tools select { display: inline-grid; min-width: 31px; height: 31px; place-items: center; padding: 0 6px; border: 1px solid var(--border); border-radius: 5px; background: #202538; color: #b9c4e8; font-size: 11px; }
+.pdf-text-format-tools button.active { border-color: #7aa2f7; background: #2b3554; color: #fff; }
+.pdf-text-format-tools select { display: block; }
+
+/* Minimal rich-text controls for pin-linked study notes. */
+.pin-rich-note { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: auto; }
+.pin-rich-note-edit { width: calc(100% - 40px); margin: 0 20px; border: 1px solid var(--border); border-radius: 8px; background: #191c2b; }
+.rich-editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--border); background: #1d2030; }
+.rich-editor-tool { display: inline-grid; min-width: 31px; height: 31px; place-items: center; padding: 0 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #aeb8dc; }
+.rich-editor-tool:hover, .rich-editor-tool.active { border-color: #526a9c; background: #2b3554; color: #fff; }
+.rich-editor-divider { width: 1px; height: 23px; margin: 0 3px; background: var(--border); }
+.rich-editor-content { min-height: 240px; max-height: 48dvh; overflow: auto; padding: 15px; outline: none; color: var(--bright); font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.pin-rich-note:not(.pin-rich-note-edit) { min-height: 180px; padding: 0 24px 22px; }
+.pin-rich-note:not(.pin-rich-note-edit) .rich-editor-content { min-height: 180px; max-height: none; padding: 0; }
+.pin-rich-note-edit .rich-editor-content { min-height: 270px; }
+.rich-editor-content p { margin: 0 0 10px; }
+.rich-editor-content h1 { margin: 16px 0 9px; color: var(--bright); font-size: 24px; font-weight: 750; line-height: 1.3; }
+.rich-editor-content h2 { margin: 15px 0 8px; color: var(--bright); font-size: 20px; font-weight: 700; line-height: 1.35; }
+.rich-editor-content h3 { margin: 13px 0 7px; color: var(--bright); font-size: 16px; font-weight: 700; line-height: 1.4; }
+.rich-editor-content blockquote { margin: 12px 0; padding: 8px 13px; border-left: 3px solid var(--blue); background: #252b41; color: #c9d2f5; }
+.rich-editor-content ul, .rich-editor-content ol { margin: 8px 0 12px; padding-left: 25px; }
+.rich-editor-content li { margin: 3px 0; }
+.rich-editor-content mark { border-radius: 2px; background: #e0af6866; color: inherit; }
+.rich-editor-content code { padding: 1px 4px; border-radius: 3px; background: #30364f; }
+.rich-editor-content pre { overflow-x: auto; padding: 10px; border-radius: 6px; background: #151925; }
+.rich-editor-content:focus { outline: none; }
+.rich-editor-content p.is-editor-empty:first-child::before { float: left; height: 0; color: #727eaa; content: attr(data-placeholder); pointer-events: none; }
+.rich-editor-loading { min-height: 180px; }
+
+@media (max-width: 1180px) {
+  .reader-toolbar { align-items: flex-start; flex-wrap: wrap; }
+  .reader-title { flex: 1 1 180px; padding-top: 7px; }
+  .reader-controls { flex: 1 1 100%; justify-content: flex-start; }
+}
+@media (max-width: 860px) {
+  .reader-controls .revision-toggle span { display: inline; }
+  .annotation-tool span { display: inline; }
+  .annotation-tool { width: auto; padding: 0 9px; }
+  .revision-sidebar { width: 205px; min-width: 205px; }
+}
+@media (max-width: 560px) {
+  .reader-controls { gap: 5px; }
+  .reader-controls .revision-toggle span { display: none; }
+  .annotation-toolbar { padding: 7px; }
+  .annotation-tool span { display: none; }
+  .annotation-tool { width: 36px; padding: 0; }
+  .pdf-text-format-tools { flex-wrap: wrap; }
+  .revision-sidebar { width: 178px; min-width: 178px; }
+  .pin-rich-note-edit { width: calc(100% - 24px); margin: 0 12px; }
+}
