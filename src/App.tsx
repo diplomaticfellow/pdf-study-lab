@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { BookOpen, FileText, Upload, Search, Network, NotebookPen, Plus, Link2, Download, X, BookMarked, Library, ArrowLeftRight, ZoomIn, ZoomOut, RotateCcw, History, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { PDFAnnotationPanel } from "./components/PDFAnnotationPanel";
 import type { PDFAnnotation, NewPDFAnnotationInput, PDFStudyMetadata, PDFTextAnnotation } from "./components/pdfTypes";
-import { EMPTY_PDF_STUDY_METADATA } from "./components/pdfTypes";
+import { EMPTY_PDF_STUDY_METADATA,MARK_MEANINGS } from "./components/pdfTypes";
 import pdfManifest from "./pdf-manifest.json";
 import { RichNoteEditor } from "./components/RichNoteEditor";
 import { ImageOcrImport } from "./components/ImageOcrImport";
@@ -136,7 +136,14 @@ function App(){
   }catch(error){Object.values(urls).forEach(URL.revokeObjectURL);setUploadMessage(error instanceof Error?error.message:"Could not save the selected PDF files. Check available browser storage.");}
  };
  const annotations=annotationsByFile[selectedSource]??[];
- const readAnnotations=(path:string)=>{try{return JSON.parse(localStorage.getItem(annotationKey(path))||"[]") as PDFAnnotation[]}catch{return []}};
+ const readAnnotations=(path:string)=>{
+  try{
+   const stored=JSON.parse(localStorage.getItem(annotationKey(path))||"[]") as PDFAnnotation[];
+   const migrated=stored.map(annotation=>annotation.type==="symbol"&&annotation.symbol==="square"&&annotation.meaning?.action==="memorise"?({...annotation,symbol:"memorise",profileId:"combined-v1",meaning:MARK_MEANINGS.memorise} as PDFAnnotation):annotation);
+   if(JSON.stringify(migrated)!==JSON.stringify(stored))localStorage.setItem(annotationKey(path),JSON.stringify(migrated));
+   return migrated;
+  }catch{return []}
+ };
  const pdfAnnotationResults=search?files.flatMap(file=>readAnnotations(file.path).filter(annotation=>normalizeArabic(("text" in annotation?annotation.text:"")??"").includes(normalizeArabic(search))).map(annotation=>({file,annotation}))):[];
  useEffect(()=>{if(selectedFile&&!Object.prototype.hasOwnProperty.call(annotationsByFile,selectedSource))setAnnotationsByFile(c=>({...c,[selectedSource]:readAnnotations(selectedFile.path)}))},[selectedSource,selectedFile,annotationsByFile]);
  useEffect(()=>{if(selectedFile&&!Object.prototype.hasOwnProperty.call(studyMetadataByFile,selectedSource))setStudyMetadataByFile(c=>({...c,[selectedSource]:readStudyMetadata(selectedFile.path)}))},[selectedSource,selectedFile,studyMetadataByFile]);
