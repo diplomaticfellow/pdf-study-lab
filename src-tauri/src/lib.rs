@@ -160,12 +160,14 @@ fn set_library_root(app: AppHandle, path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn list_library_documents(app: AppHandle) -> Result<Vec<LibraryDocument>, String> {
-    read_index(&library_root(&app)?)
+async fn list_library_documents(app: AppHandle) -> Result<Vec<LibraryDocument>, String> {
+    tauri::async_runtime::spawn_blocking(move || read_index(&library_root(&app)?))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn save_library_document(
+async fn save_library_document(
     app: AppHandle,
     name: String,
     original_bytes: Vec<u8>,
@@ -181,73 +183,89 @@ fn save_library_document(
         return Err("The generated reading copy is invalid; the original has not been added.".to_string());
     }
 
-    let root = library_root(&app)?;
-    let id = uuid::Uuid::new_v4().simple().to_string();
-    let folder = root.join("documents").join(&id);
-    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = library_root(&app)?;
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let folder = root.join("documents").join(&id);
+        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
 
-    let write_result = (|| -> Result<(), String> {
-        write_bytes_safely(&folder.join("original.pdf"), &original_bytes)?;
-        write_bytes_safely(&folder.join("reading.pdf"), &reading_bytes)?;
-        write_json_safely(&folder.join("study.json"), &DocumentStudyData::default())?;
-        let added_at = SystemTime::now().duration_since(UNIX_EPOCH)
-            .map_err(|e| e.to_string())?.as_millis() as u64;
-        let document = LibraryDocument { id: id.clone(), name: name.clone(), added_at };
-        write_json_safely(&folder.join("document.json"), &document)?;
-        let mut index = read_index(&root)?;
-        index.push(document);
-        write_json_safely(&index_path(&root), &index)?;
-        Ok(())
-    })();
+        let write_result = (|| -> Result<(), String> {
+            write_bytes_safely(&folder.join("original.pdf"), &original_bytes)?;
+            write_bytes_safely(&folder.join("reading.pdf"), &reading_bytes)?;
+            write_json_safely(&folder.join("study.json"), &DocumentStudyData::default())?;
+            let added_at = SystemTime::now().duration_since(UNIX_EPOCH)
+                .map_err(|e| e.to_string())?.as_millis() as u64;
+            let document = LibraryDocument { id: id.clone(), name: name.clone(), added_at };
+            write_json_safely(&folder.join("document.json"), &document)?;
+            let mut index = read_index(&root)?;
+            index.push(document);
+            write_json_safely(&index_path(&root), &index)?;
+            Ok(())
+        })();
 
-    if let Err(error) = write_result {
-        let _ = fs::remove_dir_all(&folder);
-        return Err(error);
-    }
+        if let Err(error) = write_result {
+            let _ = fs::remove_dir_all(&folder);
+            return Err(error);
+        }
 
-    let index = read_index(&root)?;
-    index.into_iter().find(|item| item.id == id)
-        .ok_or_else(|| "The PDF was saved, but the library index could not be refreshed.".to_string())
+        let index = read_index(&root)?;
+        index.into_iter().find(|item| item.id == id)
+            .ok_or_else(|| "The PDF was saved, but the library index could not be refreshed.".to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn read_library_pdf(app: AppHandle, id: String, kind: String) -> Result<Vec<u8>, String> {
-    let id = safe_id(&id)?;
+async fn read_library_pdf(app: AppHandle, id: String, kind: String) -> Result<Vec<u8>, String> {
+    let id = safe_id(&id)?.to_string();
     let filename = match kind.as_str() {
         "original" => "original.pdf",
         "reading" => "reading.pdf",
         _ => return Err("Invalid PDF version requested.".to_string()),
     };
-    fs::read(library_root(&app)?.join("documents").join(id).join(filename))
-        .map_err(|e| format!("Could not read the stored PDF: {e}"))
+    tauri::async_runtime::spawn_blocking(move || {
+        fs::read(library_root(&app)?.join("documents").join(id).join(filename))
+            .map_err(|e| format!("Could not read the stored PDF: {e}"))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn load_document_study_data(app: AppHandle, id: String) -> Result<DocumentStudyData, String> {
-    let id = safe_id(&id)?;
-    let path = library_root(&app)?.join("documents").join(id).join("study.json");
-    if !path.exists() {
-        return Ok(DocumentStudyData::default());
-    }
-    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    serde_json::from_str(&raw).map_err(|e| format!("Could not read saved annotations: {e}"))
+async fn load_document_study_data(app: AppHandle, id: String) -> Result<DocumentStudyData, String> {
+    let id = safe_id(&id)?.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = library_root(&app)?.join("documents").join(id).join("study.json");
+        if !path.exists() {
+            return Ok(DocumentStudyData::default());
+        }
+        let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+        serde_json::from_str(&raw).map_err(|e| format!("Could not read saved annotations: {e}"))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn save_document_study_data(
+async fn save_document_study_data(
     app: AppHandle,
     id: String,
     pins: Vec<Value>,
     marks: Vec<Value>,
     next_pin_number: u64,
 ) -> Result<(), String> {
-    let id = safe_id(&id)?;
-    let folder = library_root(&app)?.join("documents").join(id);
-    if !folder.is_dir() {
-        return Err("This document is not present in the selected Study Lab library.".to_string());
-    }
-    let data = DocumentStudyData { pins, marks, next_pin_number };
-    write_json_safely(&folder.join("study.json"), &data)
+    let id = safe_id(&id)?.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let folder = library_root(&app)?.join("documents").join(id);
+        if !folder.is_dir() {
+            return Err("This document is not present in the selected Study Lab library.".to_string());
+        }
+        let data = DocumentStudyData { pins, marks, next_pin_number };
+        write_json_safely(&folder.join("study.json"), &data)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
