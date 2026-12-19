@@ -66,6 +66,8 @@ Choose **Show document structure** to display all books, PDFs, passages, paragra
 
 ## Persistence and portability
 
+The local vault folder model, six note categories, reusable tag notes, templates, and Obsidian-compatible Markdown ZIP export are documented in [obsidian-vault.md](./obsidian-vault.md). The ZIP includes PDFs and a hidden Study Lab sidecar for restoring the custom PDF annotation layer.
+
 - Relationships are saved with workspace data.
 - Note block IDs are stored in note HTML.
 - PDF text offsets and crop coordinates are stored as URIs/annotation metadata; PDF/image binaries are unchanged.
