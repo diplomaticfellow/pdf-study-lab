@@ -1,4 +1,4 @@
-# Source pointers, graph and local OCR
+# Source pointers, graph and searchable annotations
 
 This document describes the common reference model used across the PDF reader, rich notes, book passages and graph. The underlying PDF/image binaries are never rewritten just to create links. Pointer URIs and annotation geometry are stored as workspace metadata.
 
@@ -47,7 +47,7 @@ Suggestions include notes, note blocks, imported book passages, PDF pages, pins,
 - In the annotation list or selected text-annotation toolbar, use **Add to note** to embed the annotation in a study note.
 - Ordinary cross-references are made in the note editor with `[[`. There is no need to paste or manually construct pointer URIs.
 
-A quote pointer is based on PDF.js text offsets within one page. It requires a real embedded PDF text layer. Scanned-only pages have no selectable text until a text layer/OCR integration exists; use rectangular crop pointers for diagrams/manuscript areas in the meantime.
+A quote pointer is based on PDF.js text offsets within one page and therefore requires an embedded PDF text layer. Scanned-only pages do not have selectable text. For scans, annotate the page, add a written note, and link that note to the exact PDF page. The written note and annotation text are searchable; the pixels in the scan are not.
 
 ### Backlinks
 
@@ -78,22 +78,7 @@ The local vault folder model, six note categories, reusable tag notes, templates
 ## Current limits
 
 - PDF quote links use offsets in the page's PDF.js text content, not a full Unicode glyph-level semantic index. Complex mixed RTL/LTR text and irregular reading order should be visually checked.
-- Text selection pointers are not yet available for scanned-only pages. The handwriting OCR tool creates editable transcriptions from page/image uploads; it does not yet synthesize a fully selectable transparent OCR layer over each original scanned PDF page.
+- Scanned-only pages are image pages, not searchable text. Users can add written annotations and notes linked to exact pages; those user-authored texts are searchable and take users back to the source page.
 - Embedded crop images are snapshots for fast preview. The URI is the canonical source; the snapshot is not a dynamically regenerated crop if the source PDF changes.
 - `media://` timestamps are parsed and can appear as graph nodes, but this application does not yet contain a media library/player that can seek to those timestamps.
 - Local browser storage is not cloud sync. Keep ZIP backups.
-
-## Handwritten OCR
-
-Printed OCR and handwritten OCR are separate paths:
-
-- **Printed**: Tesseract.js `ara+eng`.
-- **Handwritten**: local FastAPI service with the open-weight `sherif1313/Arabic-English-handwritten-OCR-v3` model, based on Qwen2.5-VL-3B.
-- The handwritten model is Apache-2.0 according to its Hugging Face model card and is approximately 7.5 GB. The model revision is pinned to `a404b5b`.
-- The model's loading recipe requires `trust_remote_code=True`; this allows repository-provided Python code to execute locally. Review the model repository before changing the pinned revision.
-- The model card's published CER headline is inconsistent: it reports 3.82% in its introduction and 1.78% elsewhere. These are publisher claims, not an independently verified guarantee for your handwriting.
-- OCR is local-only in this app. Every result is labelled machine-generated and unverified. Correct it before treating it as a study note.
-
-From the repository root on Fedora, start the service with `bash scripts/start-ocr.sh`. The script creates a local virtual environment, installs CPU PyTorch and the OCR dependencies, then launches the server. The first model download is about 7.5 GB. Keep the terminal open. The browser now distinguishes an offline server from a server that is downloading/loading the model and polls health automatically.
-
-For NVIDIA/CUDA, install the matching PyTorch build first using the [official PyTorch selector](https://pytorch.org/get-started/locally/); see [services/ocr/README.md](../services/ocr/README.md) for the launcher override.
