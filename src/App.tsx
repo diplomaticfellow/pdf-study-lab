@@ -227,6 +227,8 @@ function App() {
     saveMarks(fileId, current.filter(mark => mark.id !== markId));
   };
 
+  const deleteAllMarks = (fileId: string) => saveMarks(fileId, []);
+
   const savePins = (fileId: string, nextPins: StudyPin[]) => {
     const file = files.find(item => item.id === fileId);
     if (!file) return;
@@ -532,6 +534,7 @@ function App() {
             onAddMark={mark => addMark(selectedFile.id, mark)}
             onUpdateMark={(id, patch) => updateMark(selectedFile.id, id, patch)}
             onDeleteMark={id => deleteMark(selectedFile.id, id)}
+            onDeleteAllMarks={() => deleteAllMarks(selectedFile.id)}
             onBack={() => { setIsAddingPin(false); setDialog(null); setMode("library"); }}
           />
         ) : (
