@@ -94,7 +94,7 @@ fn scan_document_metadata(root: &Path) -> Result<Vec<LibraryDocument>, String> {
         let metadata = entry.path().join("document.json");
         if !metadata.is_file() { continue; }
         let raw = fs::read_to_string(metadata).map_err(|e| e.to_string())?;
-        let document: LibraryDocument = serde_json::from_str(&raw).map_err(|e| format!("Invalid document metadata for {id}: {e}"))?;
+        let document: LibraryDocument = match serde_json::from_str(&raw) { Ok(document) => document, Err(_) => continue };
         if document.id == id && entry.path().join("reading.pdf").is_file() { documents.push(document); }
     }
     documents.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
@@ -115,7 +115,7 @@ fn read_index(root: &Path) -> Result<Vec<LibraryDocument>, String> {
     for document in indexed.into_iter().chain(discovered.into_iter()) {
         if safe_id(&document.id).is_err() { continue; }
         let folder = root.join("documents").join(&document.id);
-        if !folder.join("reading.pdf").is_file() || !folder.join("document.json").is_file() { continue; }
+        if !folder.join("reading.pdf").is_file() { continue; }
         if !merged.iter().any(|existing: &LibraryDocument| existing.id == document.id) {
             merged.push(document);
         }
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn pdf_header_is_accepted_with_a_small_leading_offset() {
         assert!(has_pdf_header(b"%PDF-1.7"));
-        assert!(has_pdf_header(b"\\xef\\xbb\\xbf%PDF-1.7"));
+        assert!(has_pdf_header(b"\xef\xbb\xbf%PDF-1.7"));
         assert!(!has_pdf_header(b"not a PDF"));
     }
     #[test]
