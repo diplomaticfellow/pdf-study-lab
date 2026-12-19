@@ -5,11 +5,12 @@ A deliberately small PDF study workspace. Read rasterized PDFs, annotate page co
 ## The workflow
 
 1. Upload a PDF. Each page is rendered by PDF.js and rebuilt into an image-only PDF before it enters the Library.
-2. Open a PDF and use the annotation toolbar for highlights, underlines, brackets, revision symbols, free-text notes, images and area markers.
-3. Choose **Add numbered pin** and click a page location to create a numbered study-note pin.
-4. Study Lab assigns the next number and opens the note editor for that pin. Save the explanation or reminder with the pin.
-5. Later, click the pin to open its note in read-only study mode. Choose **Edit note** only when you want to change it.
-6. Search the Library's **Search notes & annotations** field to find pin-note text, annotation text, and annotation labels. Printed words on PDF pages are not indexed.
+2. Open a PDF in the continuous vertical reader. Scroll through pages naturally and zoom from 50% to 400%.
+3. Use the annotation toolbar for highlights, underlines, brackets, revision symbols, free-text notes, images and area markers. Select any annotation to move or resize it. Text, image, highlight, bracket and area annotations can also be locked; the lock control stays in the editing controls and is not drawn onto the page.
+4. Choose **Add numbered pin** and click a page location to create a numbered study-note pin.
+5. Study Lab assigns the next number and opens the note editor for that pin. Save the explanation or reminder with the pin.
+6. Later, click the pin to open its note in read-only study mode. Choose **Edit note** only when you want to change it.
+7. Search the Library's **Search notes & annotations** field to find pin-note text, annotation text, and annotation labels. Printed words on PDF pages are not indexed.
 
 ## PDF rasterization
 
@@ -27,8 +28,11 @@ Rasterization can fix embedded-font display inconsistencies only when PDF.js its
 PDF annotations are independent from numbered pins. They do not create notes and do not open the pin-note dialog.
 
 Available page annotations:
-- Highlights, underlines, brackets and area/crop markers.
-- Revision symbols: must-remember tick, important square, read-passage arrow, optional arrow, graded stars and memorise marker.
+- Highlights, underlines, brackets and area markers. An area marker is a dashed outline around a region; it does not crop or remove page content.
+- Revision symbols: must-revise tick, important square, read-passage arrow, optional arrow, graded stars and memorise marker.
+- Continuous page scrolling, zoom, move/resize controls for every annotation type, and optional locks for rectangular, text and image annotations.
+- The collapsible Revision guide groups pages by symbol. Tick pages are the bookmark list (highest-priority must-revise material); memorise, important, passage and optional marks have their own page filters.
+- **Delete all annotations** removes PDF annotations from the current document after confirmation. It deliberately keeps numbered pin notes, which are a separate feature.
 - Free-text annotations and inserted image annotations.
 - Annotation text and labels are included in search. PDF page words are not.
 
