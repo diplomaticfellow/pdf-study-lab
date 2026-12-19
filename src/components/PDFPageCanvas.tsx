@@ -84,7 +84,18 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  };
  const handlePointerMove=(event:React.PointerEvent<HTMLDivElement>)=>{
   const rect=overlayRef.current?.getBoundingClientRect();
-  if(markMoveStart&&rect&&rect.width>0&&rect.height>0)return;
+  if(markMoveStart&&rect&&rect.width>0&&rect.height>0){
+   const dx=(event.clientX-markMoveStart.clientX)/rect.width,dy=(event.clientY-markMoveStart.clientY)/rect.height;
+   if(Math.abs(event.clientX-markMoveStart.clientX)+Math.abs(event.clientY-markMoveStart.clientY)>3)didMoveMarkRef.current=true;
+   const c=markMoveStart.coords;let moved:Record<string,number>;
+   if(markMoveStart.kind==="point")moved={x:clamp((c.x??0)+dx,0,1),y:clamp((c.y??0)+dy,0,1)};
+   else if(markMoveStart.kind==="line"){
+    const x1=c.x1??0,y1=c.y1??0,x2=c.x2??0,y2=c.y2??0;
+    const sx=clamp(dx,-Math.min(x1,x2),1-Math.max(x1,x2)),sy=clamp(dy,-Math.min(y1,y2),1-Math.max(y1,y2));
+    moved={x1:x1+sx,y1:y1+sy,x2:x2+sx,y2:y2+sy};
+   }else{const w=c.w??0,h=c.h??0;moved={x:clamp((c.x??0)+dx,0,1-w),y:clamp((c.y??0)+dy,0,1-h)};}
+   setMarkMovePreview(moved);return;
+  }
   if(moveStart&&rect&&rect.width>0&&rect.height>0){
    setMovePreview({id:moveStart.id,rect:{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)}});return;
   }
@@ -108,6 +119,17 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   }
   if(resizeStart){
    const next=resizePreview?.rect??resizeStart.rect;onUpdateAnnotation(resizeStart.id,next);setResizeStart(null);setResizePreview(null);return;
+  }
+  if(markMoveStart){
+   const rectNow=overlayRef.current?.getBoundingClientRect();let moved=markMovePreview??markMoveStart.coords;
+   if(!markMovePreview&&rectNow&&rectNow.width>0&&rectNow.height>0){
+    const dx=(event.clientX-markMoveStart.clientX)/rectNow.width,dy=(event.clientY-markMoveStart.clientY)/rectNow.height,c=markMoveStart.coords;
+    if(markMoveStart.kind==="point")moved={x:clamp((c.x??0)+dx,0,1),y:clamp((c.y??0)+dy,0,1)};
+    else if(markMoveStart.kind==="line"){const x1=c.x1??0,y1=c.y1??0,x2=c.x2??0,y2=c.y2??0,sx=clamp(dx,-Math.min(x1,x2),1-Math.max(x1,x2)),sy=clamp(dy,-Math.min(y1,y2),1-Math.max(y1,y2));moved={x1:x1+sx,y1:y1+sy,x2:x2+sx,y2:y2+sy};}
+    else{const w=c.w??0,h=c.h??0;moved={x:clamp((c.x??0)+dx,0,1-w),y:clamp((c.y??0)+dy,0,1-h)};}
+   }
+   if(didMoveMarkRef.current)onUpdateAnnotation(markMoveStart.id,moved);
+   setMarkMoveStart(null);setMarkMovePreview(null);return;
   }
   if(!dragOrigin){setDragCurrent(null);return}
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
@@ -147,7 +169,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   event.preventDefault();event.stopPropagation();
   try{overlayRef.current?.setPointerCapture(event.pointerId)}catch{}
   const coords:Record<string,number>=item.type==="underline"?{x1:item.x1,y1:item.y1,x2:item.x2,y2:item.y2}:{x:item.x,y:item.y,w:"w"in item?item.w:0,h:"h"in item?item.h:0};
-  setSelectedTextId(null);setSelectedSymbolId(item.type==="symbol"?item.id:null);
+  setSelectedTextId(null);setSelectedImageId(null);setSelectedSymbolId(item.type==="symbol"?item.id:null);
+  didMoveMarkRef.current=false;setMarkMovePreview(null);
   setMarkMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,kind,coords});
  };
  const startMove=(event:React.PointerEvent<HTMLDivElement>,item:PDFTextAnnotation|PDFImageAnnotation)=>{
@@ -176,7 +199,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
 
  return <div data-page={pageNumber} data-darkreader-ignore ref={element=>{wrapperRef.current=element;registerPageElement(pageNumber,element)}} style={{width:cssWidth+"px",height:cssHeight+"px"}} className="pdf-page-shell relative mx-auto bg-white shadow-lg flex-shrink-0 select-none">
   <canvas ref={canvasRef} style={{width:cssWidth+"px",height:cssHeight+"px",display:"block",backgroundColor:"#fff",colorScheme:"light",filter:"none",mixBlendMode:"normal",forcedColorAdjust:"none"}} data-darkreader-ignore/>
-  <div ref={overlayRef} data-testid={"pdf-page-overlay-"+pageNumber} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={()=>{setDragOrigin(null);setDragCurrent(null);setResizeStart(null);setResizePreview(null);setMoveStart(null);setMovePreview(null)}} style={{touchAction:activeTool==="select"?"auto":"none"}} className={"absolute inset-0 "+(activeTool==="select"?"cursor-default":"cursor-crosshair")}>
+  <div ref={overlayRef} data-testid={"pdf-page-overlay-"+pageNumber} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={()=>{setDragOrigin(null);setDragCurrent(null);setResizeStart(null);setResizePreview(null);setMoveStart(null);setMovePreview(null);setMarkMoveStart(null);setMarkMovePreview(null)}} style={{touchAction:activeTool==="select"?"auto":"none"}} className={"absolute inset-0 "+(activeTool==="select"?"cursor-default":"cursor-crosshair")}>
    {bookmarked&&<div data-annot-ui title="Bookmarked revision page" style={{position:"absolute",right:0,top:0,width:0,height:0,borderTop:"30px solid #710912",borderLeft:"30px solid transparent",filter:"drop-shadow(0 1px 1px #0005)"}}/>}
    {annotations.filter(a=>a.type==="highlight").map(item=>item.type==="highlight"?<div key={item.id} style={{left:item.x*100+"%",top:item.y*100+"%",width:item.w*100+"%",height:item.h*100+"%",backgroundColor:item.color,opacity:.42,mixBlendMode:"multiply",position:"absolute",pointerEvents:activeTool==="select"?"auto":"none",cursor:activeTool==="select"?"move":"default"}} onPointerDown={event=>startMarkMove(event,item,"rect")}/>:null)}
    {(annotations.some(a=>a.type==="underline")||previewUnderline)&&<svg className={"absolute inset-0 w-full h-full "+(activeTool==="select"?"pointer-events-auto":"pointer-events-none")}>{annotations.filter(a=>a.type==="underline").map(item=>item.type==="underline"?<line key={item.id} x1={item.x1*100+"%"} y1={item.y1*100+"%"} x2={item.x2*100+"%"} y2={item.y2*100+"%"} stroke={item.color} strokeWidth={2.5} strokeLinecap="round" style={{pointerEvents:activeTool==="select"?"stroke":"none",cursor:"move"}} onPointerDown={event=>startMarkMove(event,item,"line")}/>:null)}{previewUnderline&&<line x1={previewUnderline.x1*100+"%"} y1={previewUnderline.y*100+"%"} x2={previewUnderline.x2*100+"%"} y2={previewUnderline.y*100+"%"} stroke={activeColor} strokeWidth={2.5} strokeDasharray="4 2"/>}</svg>}
