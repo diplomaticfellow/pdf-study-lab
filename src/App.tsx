@@ -181,6 +181,7 @@ function App() {
           const root = await getNativeLibraryRoot();
           if (cancelled) return;
           if (!root) { setReady(true); return; }
+          setChoosingLibrary(true);
           const restored = await hydrateNativeLibrary();
           if (cancelled) { Object.values(restored.urls).forEach(URL.revokeObjectURL); return; }
           setLibraryRoot(root);
@@ -189,8 +190,9 @@ function App() {
           setPinsByFile(restored.pins);
           setMarksByFile(restored.marks);
           setReady(true);
+          setChoosingLibrary(false);
         } catch (error) {
-          if (!cancelled) { setLibraryRoot(null); setLibrarySetupError(error instanceof Error ? error.message : "Could not open the Study Lab library."); setReady(true); }
+          if (!cancelled) { setChoosingLibrary(false); setLibraryRoot(null); setLibrarySetupError(error instanceof Error ? error.message : "Could not open the Study Lab library."); setReady(true); }
         }
         return;
       }
@@ -540,7 +542,7 @@ function App() {
               <h2>Choose your Study Lab library folder</h2>
               <p>Imported PDFs, reading copies, numbered pin notes and PDF annotations will be stored inside this folder. You can back it up or move it like any other folder.</p>
               <button type="button" className="primary-button" onClick={() => void createOrOpenLibrary()} disabled={choosingLibrary}>
-                <FolderOpen size={16}/>{choosingLibrary ? "Opening folder picker…" : "Choose library folder"}
+                <FolderOpen size={16}/>{choosingLibrary ? "Preparing library…" : "Choose library folder"}
               </button>
               {librarySetupError && <p className="library-setup-error" role="alert">{librarySetupError}</p>}
             </section>
