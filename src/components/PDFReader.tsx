@@ -145,7 +145,13 @@ function resizeMark(mark: PDFMark, handle: Handle, dx: number, dy: number): PDFM
   top = Math.max(0, Math.min(.992, top));
   right = Math.max(left + .008, Math.min(1, right));
   bottom = Math.max(top + .008, Math.min(1, bottom));
-  return { ...mark, x: left, y: top, w: right - left, h: bottom - top };
+  const nextWidth = right - left, nextHeight = bottom - top;
+  const patch: Partial<PDFMark> = {};
+  if (mark.type === "text") {
+    const areaScale = Math.sqrt((nextWidth * nextHeight) / Math.max(.0001, initial.w * initial.h));
+    patch.fontSize = Math.max(7, Math.min(48, (mark.fontSize ?? 12) * areaScale));
+  }
+  return { ...mark, ...patch, x: left, y: top, w: nextWidth, h: nextHeight };
 }
 
 interface PageSurfaceProps {
@@ -339,7 +345,7 @@ function PageSurface({
     else onAddMark({
       type: "text", page: pageNumber, color: activeColor,
       x: Math.min(textPosition.x, .66), y: Math.min(textPosition.y, .88), w: .34, h: .12,
-      text: textDraft.trim()
+      fontSize: 12, text: textDraft.trim()
     });
     setTextPosition(null);
     setEditingTextId(null);
@@ -404,7 +410,7 @@ function PageSurface({
           } else if (mark.type === "symbol") {
             visual = <div className="reader-mark-symbol-visual" style={{ color: mark.color, fontSize: Math.max(14, (Number(mark.size) || .026) * height * 1.1) + "px" }}>{symbolGlyph(mark)}</div>;
           } else if (mark.type === "text") {
-            visual = <div className="reader-mark-text-visual" dir="auto" style={{ color: "#202335" }}>{mark.text}</div>;
+            visual = <div className="reader-mark-text-visual" dir="auto" style={{ color: "#202335", fontSize: (mark.fontSize ?? 12) + "px" }}>{mark.text}</div>;
           } else if (mark.type === "image" && mark.src) {
             visual = <img className="reader-mark-image-visual" src={mark.src} alt={mark.alt || "PDF annotation image"}/>;
           }
