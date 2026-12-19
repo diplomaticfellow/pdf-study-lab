@@ -30,6 +30,7 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
       - run: npm install
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: npm run desktop:build -- --no-bundle
       - uses: actions/upload-artifact@v4
         with:
