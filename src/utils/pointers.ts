@@ -96,7 +96,7 @@ export function pointerUriForAnnotation(pdfId:string,annotation:PDFAnnotation):s
  if(annotation.type==="pin"||annotation.type==="symbol"){
   return pdfRectPointer(pdfId,annotation.page,{...base,x:annotation.x*100,y:annotation.y*100},annotation.id);
  }
- return pdfPagePointer(pdfId,annotation.page);
+ return pdfPagePointer(pdfId,1);
 }
 export function parseNoteBlocks(noteId:string,html:string):NoteBlock[]{
  if(typeof DOMParser==="undefined")return[];
