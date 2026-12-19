@@ -10,7 +10,7 @@ A local-first study workspace for reading your own Islamic books, annotating PDF
 4. Use tick, square, arrow, stars, underlines, brackets, and transparent text objects to turn the PDF into your layered summary.
 5. Revise through the complete-mark, symbols-only, tick-only, and folded-tick-page passes.
 6. Use the optional notes pane for longer standalone material, nested notes, `[[wiki links]]`, and the knowledge graph.
-7. Search Arabic and English notes, metadata, imported passages, and PDF annotations.
+7. Search Arabic and English notes, metadata, imported passages, and user-written PDF annotation text. Scanned page images themselves are not text-searchable.
 8. Export a complete ZIP backup containing workspace data, per-book annotations, source keys, page indices, bookmarks, and locally uploaded PDFs. Restore that ZIP in another browser to move the library.
 
 ## Included
@@ -25,7 +25,6 @@ A local-first study workspace for reading your own Islamic books, annotating PDF
 - **Rich notes:** headings, formatting, lists, blockquotes, highlighting, tags, nested subnotes, autosave, revision snapshots, and PDF note export.
 - **Knowledge links:** passage anchors, note-to-note `[[wiki links]]`, backlinks, parent/child notes, and note/source graph edges.
 - **Search:** Arabic-aware normalization for diacritics, alif variants, ya, tatweel, Persian characters, and Arabic-Indic digits.
-- **OCR:** browser-side Tesseract OCR for printed Arabic and English page images and scanned PDF page ranges, with manual correction before import.
 - **Manual text import:** TXT, Markdown, HTML, EPUB, and structured JSON. No provider account or API credentials are needed.
 - **Local-first persistence:** IndexedDB for workspace data and PDF binaries, with migration/fallback for older text workspaces.
 - **Portable backup:** ZIP export/restore includes notes, books, annotations, graph layout, and uploaded PDF files.
@@ -59,4 +58,4 @@ The Import text dialog accepts TXT, Markdown, HTML, EPUB, and JSON. JSON can inc
 
 ## Deployment
 
-The frontend is a static Vite application and can be deployed to any static hosting provider. No server functions, API credentials, provider integrations, or external catalogue services are required. The workspace and uploaded PDFs remain in each user's browser; this version does not provide accounts or cloud synchronisation.
+The frontend is a static Vite application and can be deployed to any static hosting provider. No OCR service or GPU is required. The workspace and uploaded PDFs remain in each user's browser; this version does not provide accounts or cloud synchronisation.
