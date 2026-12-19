@@ -34,7 +34,7 @@ const TOOL_BUTTONS:{id:PDFToolMode;label:string;glyph:string;Icon?:React.Compone
 ];
 type RevisionLayer="marked"|"symbols"|"ticks"|"memorise"|"folded";
 export function PDFAnnotationPanel(props:Props){
- const {pdfUrl,pdfFilename,pdfId,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,onOpenPin,studyMetadata,onStudyMetadataChange,onRegisterPointer,onEmbedPointer,onOpenPointer,focusPointer,focusPage}=props;
+ const {pdfUrl,pdfFilename,pdfId,annotations,onAddAnnotation,onUpdateAnnotation,onDeleteAnnotation,onUndoAnnotation,onClearAnnotations,minFrameHeight,onOpenPin,pointerBacklinks,studyMetadata,onStudyMetadataChange,onRegisterPointer,onEmbedPointer,onOpenPointer,focusPointer,focusPage}=props;
  const [activeTool,setActiveTool]=useState<PDFToolMode>("select");
  const [activeColor,setActiveColor]=useState("#9A641F");
  const [activeStars,setActiveStars]=useState<1|2|3|4|5|6|7>(1);
@@ -162,7 +162,6 @@ export function PDFAnnotationPanel(props:Props){
   if(item.type==="pin")return "Notebook pin #"+(item.number??"?");
   if(item.type==="symbol")return item.symbol==="star"?"★".repeat(item.stars||1):item.symbol==="tick"?"✓":item.symbol==="square"?"□":item.symbol==="arrow"?"➜"+(item.arrowStars?" "+"★".repeat(item.arrowStars):""):item.symbol==="optional-arrow"?"⇢":"M · memorise";
   if(item.type==="bracket")return "Bracketed passage";
-  if(item.type==="crop")return "Rectangular crop pointer";
   return item.type==="highlight"?"Highlighted passage":"Underlined passage";
  };
 
