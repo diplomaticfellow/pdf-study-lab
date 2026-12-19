@@ -191,7 +191,7 @@ function App(){
   ...parseNoteBlocks(note.id,note.content).map(block=>({uri:notePointer(note.id,block.id),label:"Block · "+note.title+" · "+(block.text.slice(0,70)||block.type),previewText:block.text.slice(0,400)}))
  ]);
  const pdfPointerTargets:SavedPointerTarget[]=files.flatMap(file=>[
-  {uri:pdfPagePointer(file.id,1),label:"PDF · "+file.name},
+  ...Array.from(new Set([1,...allPdfMarks.filter(item=>item.file.id===file.id).map(item=>item.annotation.page)])).map(page=>({uri:pdfPagePointer(file.id,page),label:"PDF page "+page+" · "+file.name})),
   ...allPdfMarks.filter(item=>item.file.id===file.id).map(({annotation})=>({uri:pointerUriForAnnotation(file.id,annotation),label:describeAnnotation(annotation)+" · "+file.name,previewText:annotation.type==="text"?annotation.text:undefined}))
  ]);
  const pointerTargets=Array.from(new Map([...notePointerTargets,...bookPointerTargets,...pdfPointerTargets,...recentPointers].map(target=>[target.uri,target])).values());
@@ -199,6 +199,7 @@ function App(){
   ...data.notes.map(note=>({id:notePointer(note.id),label:note.title,detail:note.pinNumber?"PDF pin #"+note.pinNumber:"Note",kind:"note" as const})),
   ...data.notes.flatMap(note=>parseNoteBlocks(note.id,note.content).map(block=>({id:notePointer(note.id,block.id),label:block.text.slice(0,65)||"Note block",detail:note.title+" · "+block.type,kind:"block" as const}))),
   ...files.map(file=>({id:pdfPagePointer(file.id,1),label:file.name,detail:"PDF source",kind:"pdf" as const})),
+  ...Array.from(new Map(allPdfMarks.map(({file,annotation})=>{const uri=pdfPagePointer(file.id,annotation.page);return [uri,{id:uri,label:file.name+" · page "+annotation.page,detail:"PDF page",kind:"pdf" as const}] as const})).values()),
   ...allPdfMarks.map(({file,annotation})=>({id:pointerUriForAnnotation(file.id,annotation),label:describeAnnotation(annotation),detail:file.name,kind:annotation.type==="crop"?"crop" as const:"mark" as const})),
   ...allBooks.map(book=>({id:notePointer(book.id),label:book.title,detail:"Text book · "+book.author,kind:"book" as const})),
   ...allBooks.flatMap(book=>book.passages.map((passage,index)=>({id:notePointer(book.id,passage.id),label:passage.text.slice(0,90)||("Passage "+(index+1)),detail:book.title+" · passage "+(index+1),kind:"passage" as const})))
@@ -236,7 +237,7 @@ function App(){
   for(const uri of [reference.source,reference.target]){
    if(graphNodeMap.has(uri))continue;
    const pointer=parsePointer(uri);if(!pointer)continue;
-   const kind:KnowledgeNode["kind"]=pointer.scheme==="media"?"media":pointer.scheme==="note"?(pointer.blockId?"block":"note"):("rect"in pointer?"crop":"selection"in pointer||"annotationId"in pointer?"mark":"pdf");
+   const kind:KnowledgeNode["kind"]=pointer.scheme==="media"?"media":pointer.scheme==="note"?(pointer.blockId?"block":"note"):("rect"in pointer?"crop":"start"in pointer&&"end"in pointer?"mark":"annotationId"in pointer?"mark":"pdf");
    const detail=pointer.scheme==="pdf"?(files.find(file=>file.id===pointer.pdfId)?.name??"PDF source"):pointer.scheme==="note"?(data.notes.find(note=>note.id===pointer.noteId)?.title??allBooks.find(book=>book.id===pointer.noteId)?.title??"Note source"):"Media source";
    graphNodeMap.set(uri,{id:uri,label:pointerLabel(pointer),detail,kind});
   }
