@@ -69,6 +69,6 @@ export function KnowledgeGraph({nodes,edges,structureEdges=[],onOpen}:Props){
     </g>
    </svg>}
   </div>
-  <p className="graph-legend"><span>● Notes</span><span>■ PDFs</span><span>● Books</span><span>▰ Linked fragments</span>{showStructure&&<span>Dashed view includes automatic book → passage, note → paragraph and page → annotation structure.</span>} Drag nodes to arrange them. Click a node to open its source.</p>
+  <p className="graph-legend"><span>● Notes</span><span>■ PDFs</span><span>● Books</span><span>▰ Linked fragments</span>{showStructure&&<span>Expanded view also shows automatic book → passage, note → paragraph and page → annotation structure.</span>} Drag nodes to arrange them. Click a node to open its source.</p>
  </div>;
 }
