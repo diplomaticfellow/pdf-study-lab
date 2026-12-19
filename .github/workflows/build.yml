@@ -4,10 +4,7 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches:
-      - main
-      - feature/knowledge-workspace-foundation
-      - feature/windows-tauri-desktop
+    branches: [main]
   pull_request:
     branches: [main, feature/knowledge-workspace-foundation]
 jobs:
