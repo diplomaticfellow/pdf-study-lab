@@ -7,6 +7,7 @@ import { rasterizePdfForLibrary } from "./utils/pdfRasterizer";
 import { loadLocalPDFs, loadWorkspace, saveLocalPDF } from "./utils/workspaceStorage";
 import { nextPinNumber, normalizeSearchText, searchPinNotes, type StudyPin } from "./utils/pinNotes";
 import { migratePDFMarks, searchPDFMarks, type PDFMark } from "./utils/pdfMarks";
+import { chooseNativeLibraryFolder, getNativeLibraryRoot, isNativeDesktop, listNativeDocuments, loadNativeStudyData, readNativeDocumentPdf, saveNativeDocument, saveNativeStudyData, setNativeLibraryRoot } from "./utils/nativeLibrary";
 
 interface PDFEntry {
   id: string;
@@ -111,12 +112,53 @@ function readPins(path: string, legacyNotes: ReadonlyMap<string, LegacyNote>): S
   }
 }
 
+async function hydrateNativeLibrary(): Promise<{
+  files: PDFEntry[];
+  urls: Record<string, string>;
+  pins: Record<string, StudyPin[]>;
+  marks: Record<string, PDFMark[]>;
+}> {
+  let documents = await listNativeDocuments();
+  for (const sample of initialFiles) {
+    if (documents.some(document => document.name.toLocaleLowerCase() === sample.name.toLocaleLowerCase())) continue;
+    const encodedPath = sample.path.split("/").map(encodeURIComponent).join("/");
+    const response = await fetch("/pdfs/" + encodedPath);
+    if (!response.ok) throw new Error("Could not load the bundled sample PDF (HTTP " + response.status + ").");
+    const original = await response.blob();
+    const source = new File([original], sample.name, { type: "application/pdf" });
+    const reading = await rasterizePdfForLibrary(source);
+    await saveNativeDocument(sample.name, original, reading);
+  }
+  documents = await listNativeDocuments();
+  const files: PDFEntry[] = [];
+  const urls: Record<string, string> = {};
+  const pins: Record<string, StudyPin[]> = {};
+  const marks: Record<string, PDFMark[]> = {};
+  for (const document of documents) {
+    const id = "native:" + document.id;
+    const reading = await readNativeDocumentPdf(document.id, "reading");
+    files.push({ id, path: id, name: document.name });
+    urls[id] = URL.createObjectURL(reading);
+    const study = await loadNativeStudyData(document.id);
+    const restoredPins = Array.isArray(study.pins) ? study.pins.filter((pin): pin is StudyPin => Boolean(pin && typeof pin === "object" && (pin as StudyPin).type === "pin")) : [];
+    const restoredMarks = migratePDFMarks(study.marks);
+    pins[id] = restoredPins;
+    marks[id] = restoredMarks;
+    const next = Math.max(Number(study.nextPinNumber) || 1, nextPinNumber(restoredPins));
+    localStorage.setItem(pinCounterKey(id), String(next));
+  }
+  return { files, urls, pins, marks };
+}
+
 function App() {
   const [files, setFiles] = useState<PDFEntry[]>(initialFiles);
   const [pinsByFile, setPinsByFile] = useState<Record<string, StudyPin[]>>({});
   const [marksByFile, setMarksByFile] = useState<Record<string, PDFMark[]>>({});
   const [localUrls, setLocalUrls] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
+  const [libraryRoot, setLibraryRoot] = useState<string | null>(null);
+  const [librarySetupError, setLibrarySetupError] = useState("");
+  const [choosingLibrary, setChoosingLibrary] = useState(false);
   const [selectedSource, setSelectedSource] = useState("");
   const [mode, setMode] = useState<"library" | "study">("library");
   const [pageNumber, setPageNumber] = useState(1);
@@ -134,6 +176,26 @@ function App() {
   useEffect(() => {
     let cancelled = false;
     const initialize = async () => {
+      if (isNativeDesktop()) {
+        try {
+          const root = await getNativeLibraryRoot();
+          if (cancelled) return;
+          if (!root) { setReady(true); return; }
+          setChoosingLibrary(true);
+          const restored = await hydrateNativeLibrary();
+          if (cancelled) { Object.values(restored.urls).forEach(URL.revokeObjectURL); return; }
+          setLibraryRoot(root);
+          setFiles(restored.files);
+          setLocalUrls(restored.urls);
+          setPinsByFile(restored.pins);
+          setMarksByFile(restored.marks);
+          setReady(true);
+          setChoosingLibrary(false);
+        } catch (error) {
+          if (!cancelled) { setChoosingLibrary(false); setLibraryRoot(null); setLibrarySetupError(error instanceof Error ? error.message : "Could not open the Study Lab library."); setReady(true); }
+        }
+        return;
+      }
       const [storedPDFs, legacyWorkspace] = await Promise.all([
         loadLocalPDFs().catch(error => {
           console.warn("Could not restore locally uploaded PDFs.", error);
@@ -184,6 +246,36 @@ function App() {
     return () => { cancelled = true; };
   }, []);
 
+  const createOrOpenLibrary = async () => {
+    setChoosingLibrary(true);
+    setLibrarySetupError("");
+    try {
+      const selected = await chooseNativeLibraryFolder();
+      if (!selected) return;
+      const root = await setNativeLibraryRoot(selected);
+      const restored = await hydrateNativeLibrary();
+      setLibraryRoot(root);
+      setFiles(restored.files);
+      setLocalUrls(restored.urls);
+      setPinsByFile(restored.pins);
+      setMarksByFile(restored.marks);
+      setReady(true);
+    } catch (error) {
+      setLibraryRoot(null);
+      setLibrarySetupError(error instanceof Error ? error.message : "Could not create the Study Lab library.");
+    } finally { setChoosingLibrary(false); }
+  };
+
+  const persistNativeStudy = (fileId: string, pins: StudyPin[], marks: PDFMark[]) => {
+    if (!fileId.startsWith("native:")) return;
+    const documentId = fileId.slice("native:".length);
+    const nextPin = Number(localStorage.getItem(pinCounterKey(fileId))) || nextPinNumber(pins);
+    void saveNativeStudyData(documentId, pins, marks, nextPin).catch(error => {
+      console.error("Could not save the Study Lab document metadata.", error);
+      setUploadStatus("A study-data save failed. Keep the application open and check the library folder is writable.");
+    });
+  };
+
   const selectedFile = files.find(file => file.id === selectedSource);
   const selectedPins = selectedSource ? pinsByFile[selectedSource] ?? [] : [];
   const selectedMarks = selectedSource ? marksByFile[selectedSource] ?? [] : [];
@@ -208,8 +300,9 @@ function App() {
   const saveMarks = (fileId: string, nextMarks: PDFMark[]) => {
     const file = files.find(item => item.id === fileId);
     if (!file) return;
-    localStorage.setItem(markStorageKey(file.path), JSON.stringify(nextMarks));
+    if (!isNativeDesktop()) localStorage.setItem(markStorageKey(file.path), JSON.stringify(nextMarks));
     setMarksByFile(current => ({ ...current, [fileId]: nextMarks }));
+    persistNativeStudy(fileId, pinsByFile[fileId] ?? [], nextMarks);
   };
 
   const addMark = (fileId: string, mark: Omit<PDFMark, "id" | "createdAt" | "updatedAt">): string => {
@@ -235,8 +328,9 @@ function App() {
   const savePins = (fileId: string, nextPins: StudyPin[]) => {
     const file = files.find(item => item.id === fileId);
     if (!file) return;
-    localStorage.setItem(pinStorageKey(file.path), JSON.stringify(nextPins));
+    if (!isNativeDesktop()) localStorage.setItem(pinStorageKey(file.path), JSON.stringify(nextPins));
     setPinsByFile(current => ({ ...current, [fileId]: nextPins }));
+    persistNativeStudy(fileId, nextPins, marksByFile[fileId] ?? []);
   };
 
   useEffect(() => {
@@ -382,15 +476,15 @@ function App() {
         const rasterized = await rasterizePdfForLibrary(file, (page, total) => {
           setUploadStatus("Rasterizing " + file.name + " · page " + page + " of " + total);
         });
-        const id = uid();
-        const entryId = "local:" + id;
-        await saveLocalPDF({
-          id,
-          name: file.name,
-          blob: rasterized,
-          originalBlob: file,
-          addedAt: Date.now()
-        });
+        let entryId: string;
+        if (isNativeDesktop()) {
+          const saved = await saveNativeDocument(file.name, file, rasterized);
+          entryId = "native:" + saved.id;
+        } else {
+          const id = uid();
+          entryId = "local:" + id;
+          await saveLocalPDF({ id, name: file.name, blob: rasterized, originalBlob: file, addedAt: Date.now() });
+        }
         additions.push({ id: entryId, path: entryId, name: file.name });
         urls[entryId] = URL.createObjectURL(rasterized);
         emptyPins[entryId] = [];
@@ -437,6 +531,23 @@ function App() {
   return (
     <main className="app-shell">
       {mode === "library" && (
+        isNativeDesktop() && !libraryRoot ? (
+          <section className="library-page library-setup-page">
+            <header className="library-header">
+              <div className="brand-mark"><FileText size={19}/></div>
+              <div className="brand-copy"><h1>Study Lab</h1><p>Your study materials stay in a folder you control.</p></div>
+            </header>
+            <section className="library-setup-card">
+              <FolderOpen size={38}/>
+              <h2>Choose your Study Lab library folder</h2>
+              <p>Imported PDFs, reading copies, numbered pin notes and PDF annotations will be stored inside this folder. You can back it up or move it like any other folder.</p>
+              <button type="button" className="primary-button" onClick={() => void createOrOpenLibrary()} disabled={choosingLibrary}>
+                <FolderOpen size={16}/>{choosingLibrary ? "Preparing library…" : "Choose library folder"}
+              </button>
+              {librarySetupError && <p className="library-setup-error" role="alert">{librarySetupError}</p>}
+            </section>
+          </section>
+        ) : (
         <section className="library-page">
           <header className="library-header">
             <div className="brand-mark"><FileText size={19}/></div>
@@ -512,9 +623,10 @@ function App() {
           </section>
 
           <footer className="library-footer">
-            PDF pages are stored as rasterized images. Search covers pin notes and annotations, never the words printed on a PDF page.
+            {isNativeDesktop() ? "Library folder: " + (libraryRoot ?? "") + " · PDFs and study data are stored locally." : "PDF pages are stored as rasterized images. Search covers pin notes and annotations, never the words printed on a PDF page."}
           </footer>
         </section>
+        )
       )}
 
       {mode === "study" && selectedFile && (

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Study Lab",
+  "version": "1.0.0",
+  "identifier": "com.studylab.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Study Lab",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 720,
+        "minHeight": 520,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "category": "Education",
+    "shortDescription": "A personal PDF study workspace",
+    "longDescription": "Read, annotate and organize PDF study materials in a local-first desktop workspace.",
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

@@ -1,11 +1,14 @@
 name: Build
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
-    branches: [main, feature/knowledge-workspace-foundation]
-  pull_request:
     branches: [main]
+  pull_request:
+    branches: [main, feature/knowledge-workspace-foundation]
 jobs:
-  build:
+  web-build-and-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,3 +18,34 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npm test
+
+  windows-desktop-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: npm install
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build the Windows executable
+        run: npm run desktop:build -- --no-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-lab-windows-portable-executable
+          path: src-tauri/target/release/study-lab.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build optional NSIS installer
+        run: npm run desktop:build -- --bundles nsis
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: study-lab-windows-installer
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: ignore
+          retention-days: 14

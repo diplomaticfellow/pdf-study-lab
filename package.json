@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "pdfs:scan": "node scripts/generate-pdf-manifest.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "predev": "npm run pdfs:scan",
-    "prebuild": "npm run pdfs:scan"
+    "prebuild": "npm run pdfs:scan",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.0",
@@ -26,13 +29,16 @@
     "@tiptap/starter-kit": "^3.0.0",
     "@tiptap/extension-highlight": "^3.0.0",
     "jszip": "^3.10.1",
-    "@tiptap/extension-underline": "^3.0.0"
+    "@tiptap/extension-underline": "^3.0.0",
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "typescript": "^5.8.3",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "@tauri-apps/cli": "^2.0.0"
   },
   "engines": {
     "node": "24.x"
