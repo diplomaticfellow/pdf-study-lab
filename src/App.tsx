@@ -5,6 +5,7 @@ import { PDFReader } from "./components/PDFReader";
 import { rasterizePdfForLibrary } from "./utils/pdfRasterizer";
 import { loadLocalPDFs, loadWorkspace, saveLocalPDF } from "./utils/workspaceStorage";
 import { nextPinNumber, normalizeSearchText, searchPinNotes, type StudyPin } from "./utils/pinNotes";
+import { migratePDFMarks, searchPDFMarks, type PDFMark } from "./utils/pdfMarks";
 
 interface PDFEntry {
   id: string;
@@ -49,12 +50,27 @@ const initialFiles: PDFEntry[] = (pdfManifest as { path: string; name: string }[
 const legacyAnnotationKey = (path: string) => "pdf-study-lab:annotations:" + path;
 const pinStorageKey = (path: string) => "study-lab:pins:v1:" + path;
 const pinCounterKey = (path: string) => "study-lab:pin-counter:v1:" + path;
+const markStorageKey = (path: string) => "study-lab:pdf-marks:v1:" + path;
 const uid = () => crypto.randomUUID();
 
 function legacyHtmlToText(value: string): string {
   if (!value || typeof DOMParser === "undefined") return value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
   const document = new DOMParser().parseFromString(value, "text/html");
   return (document.body.innerText || document.body.textContent || "").replace(/\\u00a0/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+}
+
+function readPDFMarks(path: string): PDFMark[] {
+  try {
+    const current = localStorage.getItem(markStorageKey(path));
+    if (current) return migratePDFMarks(JSON.parse(current));
+    const legacy = localStorage.getItem(legacyAnnotationKey(path));
+    const migrated = migratePDFMarks(legacy ? JSON.parse(legacy) : []);
+    if (migrated.length) localStorage.setItem(markStorageKey(path), JSON.stringify(migrated));
+    return migrated;
+  } catch (error) {
+    console.warn("Could not restore PDF annotations for " + path, error);
+    return [];
+  }
 }
 
 function readPins(path: string, legacyNotes: ReadonlyMap<string, LegacyNote>): StudyPin[] {
@@ -97,6 +113,7 @@ function readPins(path: string, legacyNotes: ReadonlyMap<string, LegacyNote>): S
 function App() {
   const [files, setFiles] = useState<PDFEntry[]>(initialFiles);
   const [pinsByFile, setPinsByFile] = useState<Record<string, StudyPin[]>>({});
+  const [marksByFile, setMarksByFile] = useState<Record<string, PDFMark[]>>({});
   const [localUrls, setLocalUrls] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
   const [selectedSource, setSelectedSource] = useState("");
@@ -146,7 +163,9 @@ function App() {
 
       const allFiles = [...initialFiles, ...restoredFiles];
       const restoredPins: Record<string, StudyPin[]> = {};
+      const restoredMarks: Record<string, PDFMark[]> = {};
       for (const file of allFiles) {
+        restoredMarks[file.id] = readPDFMarks(file.path);
         const pins = readPins(file.path, legacyNotes);
         restoredPins[file.id] = pins;
         const storedNext = Number(localStorage.getItem(pinCounterKey(file.path))) || 0;
@@ -156,6 +175,7 @@ function App() {
       setFiles(allFiles);
       setLocalUrls(restoredUrls);
       setPinsByFile(restoredPins);
+      setMarksByFile(restoredMarks);
       setReady(true);
     };
 
@@ -165,6 +185,7 @@ function App() {
 
   const selectedFile = files.find(file => file.id === selectedSource);
   const selectedPins = selectedSource ? pinsByFile[selectedSource] ?? [] : [];
+  const selectedMarks = selectedSource ? marksByFile[selectedSource] ?? [] : [];
   const activePin = dialog
     ? (pinsByFile[dialog.fileId] ?? []).find(pin => pin.id === dialog.pinId) ?? null
     : null;
@@ -178,6 +199,33 @@ function App() {
     () => searchPinNotes(files, pinsByFile, noteQuery),
     [files, pinsByFile, noteQuery]
   );
+  const markResults = useMemo(
+    () => searchPDFMarks(files, marksByFile, noteQuery),
+    [files, marksByFile, noteQuery]
+  );
+
+  const saveMarks = (fileId: string, nextMarks: PDFMark[]) => {
+    const file = files.find(item => item.id === fileId);
+    if (!file) return;
+    localStorage.setItem(markStorageKey(file.path), JSON.stringify(nextMarks));
+    setMarksByFile(current => ({ ...current, [fileId]: nextMarks }));
+  };
+
+  const addMark = (fileId: string, mark: Omit<PDFMark, "id" | "createdAt" | "updatedAt">) => {
+    const current = marksByFile[fileId] ?? [];
+    const now = Date.now();
+    saveMarks(fileId, [...current, { ...mark, id: uid(), createdAt: now, updatedAt: now } as PDFMark]);
+  };
+
+  const updateMark = (fileId: string, markId: string, patch: Partial<PDFMark>) => {
+    const current = marksByFile[fileId] ?? [];
+    saveMarks(fileId, current.map(mark => mark.id === markId ? { ...mark, ...patch, updatedAt: Date.now() } : mark));
+  };
+
+  const deleteMark = (fileId: string, markId: string) => {
+    const current = marksByFile[fileId] ?? [];
+    saveMarks(fileId, current.filter(mark => mark.id !== markId));
+  };
 
   const savePins = (fileId: string, nextPins: StudyPin[]) => {
     const file = files.find(item => item.id === fileId);
@@ -321,6 +369,7 @@ function App() {
     const additions: PDFEntry[] = [];
     const urls: Record<string, string> = {};
     const emptyPins: Record<string, StudyPin[]> = {};
+    const emptyMarks: Record<string, PDFMark[]> = {};
     try {
       for (let index = 0; index < picked.length; index++) {
         const file = picked[index]!;
@@ -340,11 +389,13 @@ function App() {
         additions.push({ id: entryId, path: entryId, name: file.name });
         urls[entryId] = URL.createObjectURL(rasterized);
         emptyPins[entryId] = [];
+        emptyMarks[entryId] = [];
       }
 
       setFiles(current => [...current, ...additions]);
       setLocalUrls(current => ({ ...current, ...urls }));
       setPinsByFile(current => ({ ...current, ...emptyPins }));
+      setMarksByFile(current => ({ ...current, ...emptyMarks }));
       setUploadStatus("Imported " + additions.length + " PDF" + (additions.length === 1 ? "" : "s") + ". All pages were rasterized.");
       setDocumentQuery("");
     } catch (error) {
@@ -352,6 +403,7 @@ function App() {
         setFiles(current => [...current, ...additions]);
         setLocalUrls(current => ({ ...current, ...urls }));
         setPinsByFile(current => ({ ...current, ...emptyPins }));
+        setMarksByFile(current => ({ ...current, ...emptyMarks }));
       }
       const message = error instanceof Error ? error.message : "PDF import failed. Check the file and available browser storage.";
       setUploadStatus(additions.length
@@ -360,6 +412,12 @@ function App() {
     } finally {
       setUploading(false);
     }
+  };
+
+  const openMarkSearchResult = (fileId: string, mark: PDFMark) => {
+    const file = files.find(item => item.id === fileId);
+    if (!file) return;
+    openDocument(file, mark.page);
   };
 
   const openSearchResult = (fileId: string, pin: StudyPin) => {
@@ -405,7 +463,7 @@ function App() {
                     <button key={file.id} type="button" className="document-card" onClick={() => openDocument(file)}>
                       <span className="document-icon"><FileText size={20}/></span>
                       <strong>{file.name}</strong>
-                      <span>{(pinsByFile[file.id] ?? []).length} numbered {(pinsByFile[file.id] ?? []).length === 1 ? "pin" : "pins"}</span>
+                      <span>{(pinsByFile[file.id] ?? []).length} pins · {(marksByFile[file.id] ?? []).length} annotations</span>
                     </button>
                   ))}
                 </div>
@@ -415,11 +473,11 @@ function App() {
 
           <section className="library-section pin-search-section">
             <div className="section-heading">
-              <div><h2>Search pin notes</h2><p>Searches note titles and note text only. PDF page words are not indexed.</p></div>
+              <div><h2>Search notes &amp; annotations</h2><p>Searches pin notes and annotation text/labels. Words printed on PDF pages are not indexed.</p></div>
             </div>
             <div className="search-field">
               <Search size={17}/>
-              <input value={noteQuery} onChange={event => setNoteQuery(event.target.value)} placeholder="Search Arabic or English pin notes…"/>
+              <input value={noteQuery} onChange={event => setNoteQuery(event.target.value)} placeholder="Search Arabic or English notes and annotations…"/>
               {noteQuery && <button type="button" onClick={() => setNoteQuery("")} aria-label="Clear search"><X size={15}/></button>}
             </div>
             {noteQuery.trim() && (
@@ -433,7 +491,17 @@ function App() {
                       {result.pin.noteContent && <span>{result.pin.noteContent.slice(0, 180)}</span>}
                     </span>
                   </button>
-                )) : <div className="empty-state compact">No pin notes match this search.</div>}
+                ))}
+                {markResults.map(result => (
+                  <button key={result.fileId + ":mark:" + result.mark.id} type="button" className="pin-result" onClick={() => openMarkSearchResult(result.fileId, result.mark)}>
+                    <span className="pin-result-number">✎</span>
+                    <span className="pin-result-copy">
+                      <strong>{result.mark.text || (result.mark.symbol ? result.mark.symbol + " annotation" : result.mark.type + " annotation")}</strong>
+                      <small>{result.fileName} · page {result.mark.page} · PDF annotation</small>
+                    </span>
+                  </button>
+                ))}
+                {!pinResults.length && !markResults.length && <div className="empty-state compact">No notes or annotations match this search.</div>}
               </div>
             )}
           </section>
@@ -460,6 +528,10 @@ function App() {
             onToggleAddPin={() => setIsAddingPin(value => !value)}
             onPlacePin={placePin}
             onOpenPin={pin => openPinView(selectedFile.id, pin)}
+            marks={selectedMarks}
+            onAddMark={mark => addMark(selectedFile.id, mark)}
+            onUpdateMark={(id, patch) => updateMark(selectedFile.id, id, patch)}
+            onDeleteMark={id => deleteMark(selectedFile.id, id)}
             onBack={() => { setIsAddingPin(false); setDialog(null); setMode("library"); }}
           />
         ) : (
