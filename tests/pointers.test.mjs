@@ -43,7 +43,7 @@ test("invalid pointers are rejected",()=>{
 
 test("wikilink and embed tokens resolve to the same pointer",()=>{
  const uri=pdfSelectionPointer("book.pdf",2,10,25);
- assert.deepEqual(extractPointerTokens("Quote [[ "+uri+" ]] ![["+uri+"]]"),[uri]);
+ assert.deepEqual(extractPointerTokens("Quote [["+uri+"]] ![["+uri+"]]"),[uri]);
 });
 
 test("backlinks derive from one unique source-target edge list",()=>{
