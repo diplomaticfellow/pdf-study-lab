@@ -241,3 +241,21 @@ body{font-size:var(--ui-text);line-height:var(--ui-line)}
 .pdf-pane [role="toolbar"] select{min-height:34px;font-size:13px}
 .pdf-pane .pdf-numbered-pin{min-height:0;padding:0}
 @media(max-width:900px){.pdf-pane [role="toolbar"] button{padding:7px 9px}.pdf-pane [role="toolbar"] button span{font-size:12px}}
+
+
+/* Cross-source reference graph and image objects */
+.knowledge-graph{min-height:0}
+.knowledge-graph .graph-controls{align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.knowledge-graph .graph-controls span:last-child{margin-left:auto}
+.knowledge-graph .graph-canvas{height:calc(100dvh - 280px);min-height:440px;overflow:hidden;border-radius:10px}
+.knowledge-graph .graph-canvas svg{display:block;width:100%;height:100%;color:var(--parchment)}
+.knowledge-graph-node text{font:12px/1.3 var(--ui-font);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.knowledge-graph-node:hover{filter:brightness(1.25)}
+.graph-legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 2px 0;color:var(--muted);font-size:10px}
+.graph-legend span{white-space:nowrap}
+.rich-toolbar select{height:29px;max-width:min(240px,40vw);padding:0 7px;border:1px solid var(--espresso);border-radius:5px;background:var(--surface);color:var(--parchment);font-size:11px}
+.study-image-node{break-inside:avoid}
+.study-image-node img{object-fit:contain}
+.study-image-node button{opacity:.7}
+.study-image-node button:hover{opacity:1}
+@media(max-width:700px){.knowledge-graph .graph-canvas{height:calc(100dvh - 330px);min-height:340px}.graph-legend{gap:8px;font-size:9px}}
