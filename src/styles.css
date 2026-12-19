@@ -146,6 +146,9 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 
 
 /* PDF page annotations: intentionally independent from pin-linked study notes. */
+.reader-annotation-layer { position: absolute; inset: 0; z-index: 2; }
+.reader-pin-layer { z-index: 5; }
+
 .annotation-toolbar {
   display: flex;
   align-items: center;
