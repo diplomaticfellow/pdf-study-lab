@@ -44,7 +44,7 @@ export function normalizeVaultData<D extends {notes:VaultNoteLike[];folders?:Vau
 }
 
 export function safeVaultFileName(value:string):string{
- const clean=value.normalize("NFKC").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/\s+/g," ").replace(/^[. ]+/g,"").replace(/[. ]+$/g,"").trim();
+ const clean=value.normalize("NFKC").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/\s+/g," ").replace(/^[-. ]+/g,"").replace(/[. ]+$/g,"").trim();
  return (clean||"Untitled").slice(0,120);
 }
 
