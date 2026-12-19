@@ -16,6 +16,7 @@ export interface PDFMark {
   symbol?: PDFMarkSymbol;
   stars?: number;
   size?: number;
+  fontSize?: number;
   locked?: boolean;
   text?: string;
   src?: string;
