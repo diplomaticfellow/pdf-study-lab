@@ -432,10 +432,14 @@ function App(){
    if(!window.confirm("Restore this workspace backup? Existing notes and books will be replaced. Export your current workspace first if you need to keep it."))return;
    setData(normalizeVaultData({books:parsed.books as TextBook[],notes:parsed.notes as StudyNote[],connections:parsed.connections??[],folders:parsed.folders}));
    if(parsed.pdfAnnotations){
-    const restored=Object.fromEntries(files.map(file=>{const list=parsed.pdfAnnotations?.[file.path];const migrated=Array.isArray(list)?migrateAnnotations(list):readAnnotations(file.path);if(Array.isArray(list))localStorage.setItem(annotationKey(file.path),JSON.stringify(migrated));return [file.id,migrated]}));
+    for(const [path,list] of Object.entries(parsed.pdfAnnotations))localStorage.setItem(annotationKey(path),JSON.stringify(migrateAnnotations(list)));
+    const restored=Object.fromEntries(files.map(file=>{const list=parsed.pdfAnnotations?.[file.path];const migrated=Array.isArray(list)?migrateAnnotations(list):readAnnotations(file.path);return [file.id,migrated]}));
     setAnnotationsByFile(restored);
    }
-   if(parsed.pdfStudyMetadata){for(const [path,meta] of Object.entries(parsed.pdfStudyMetadata))localStorage.setItem(studyMetadataKey(path),JSON.stringify(meta));setStudyMetadataByFile(Object.fromEntries(files.map(file=>[file.id,parsed.pdfStudyMetadata?.[file.path]??readStudyMetadata(file.path)])))}
+   if(parsed.pdfStudyMetadata){
+    for(const [path,meta] of Object.entries(parsed.pdfStudyMetadata))localStorage.setItem(studyMetadataKey(path),JSON.stringify(meta));
+    setStudyMetadataByFile(Object.fromEntries(files.map(file=>[file.id,parsed.pdfStudyMetadata?.[file.path]??readStudyMetadata(file.path)])));
+   }
    if(archive&&parsed.localPDFs?.length){
     const additions:PDFEntry[]=[];const urls:Record<string,string>={};
     for(const meta of parsed.localPDFs){const entry=archive.file(meta.archivePath??"pdfs/"+meta.id+".pdf");if(!entry)continue;const blob=await entry.async("blob");await saveLocalPDF({id:meta.id,name:meta.name,blob,addedAt:meta.addedAt??Date.now()});const id="local:"+meta.id;additions.push({id,path:id,name:meta.name,kind:"pdf"});urls[id]=URL.createObjectURL(blob)}
