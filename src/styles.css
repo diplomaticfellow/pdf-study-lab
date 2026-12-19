@@ -370,3 +370,14 @@ button{color:inherit}
 .arabic-text{font-family:"Amiri",serif}
 @media(max-width:900px){.split-panes{grid-template-columns:minmax(0,1fr)}.notebook-pane{border-top:1px solid #30364f;border-left:0}.split-panes:not(.single-pane){grid-template-rows:minmax(320px,1fr) minmax(260px,45%)}}
 @media(max-width:640px){.app-ribbon{width:48px;flex-basis:48px}.ribbon-nav button,.app-ribbon>button,.ribbon-action{width:34px;height:36px}.study-workspace{grid-template-columns:minmax(0,1fr)}.study-sidebar{position:absolute;z-index:40;top:0;bottom:0;left:48px;width:min(280px,calc(100vw - 48px));box-shadow:12px 0 35px #0008}.study-toolbar{padding:9px 11px}.toolbar-actions button{padding:0 7px}.toolbar-actions button span{display:none}.page-heading{align-items:flex-start;flex-direction:column}.page-heading h1{font-size:25px}.library-page,.graph-page,.search-page{padding:24px 14px}.import-metadata-grid{grid-template-columns:1fr}}
+
+.library-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.secondary-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #343a55;border-radius:9px;background:#24283b;color:#aeb8dc;font-size:12px;cursor:pointer}
+.secondary-action:hover{border-color:#7aa2f7;color:#d5dcf8}
+.library-actions label{cursor:pointer}
+.library-filters input{width:100%;max-width:620px}
+.simple-note-list .note-row{min-height:40px}
+.note-editor .ProseMirror{min-height:280px;color:var(--parchment);font-size:14px;line-height:1.8;outline:none}
+.note-editor .ProseMirror h1,.note-editor .ProseMirror h2,.note-editor .ProseMirror h3{color:#d5dcf8}
+.note-editor .ProseMirror a{color:var(--gold)}
+.pdf-pane{padding:12px}
