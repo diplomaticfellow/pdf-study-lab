@@ -297,8 +297,9 @@ function App() {
   const saveMarks = (fileId: string, nextMarks: PDFMark[]) => {
     const file = files.find(item => item.id === fileId);
     if (!file) return;
-    localStorage.setItem(markStorageKey(file.path), JSON.stringify(nextMarks));
+    if (!isNativeDesktop()) localStorage.setItem(markStorageKey(file.path), JSON.stringify(nextMarks));
     setMarksByFile(current => ({ ...current, [fileId]: nextMarks }));
+    persistNativeStudy(fileId, pinsByFile[fileId] ?? [], nextMarks);
   };
 
   const addMark = (fileId: string, mark: Omit<PDFMark, "id" | "createdAt" | "updatedAt">): string => {
@@ -324,8 +325,9 @@ function App() {
   const savePins = (fileId: string, nextPins: StudyPin[]) => {
     const file = files.find(item => item.id === fileId);
     if (!file) return;
-    localStorage.setItem(pinStorageKey(file.path), JSON.stringify(nextPins));
+    if (!isNativeDesktop()) localStorage.setItem(pinStorageKey(file.path), JSON.stringify(nextPins));
     setPinsByFile(current => ({ ...current, [fileId]: nextPins }));
+    persistNativeStudy(fileId, nextPins, marksByFile[fileId] ?? []);
   };
 
   useEffect(() => {
