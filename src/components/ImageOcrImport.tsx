@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {createWorker} from "tesseract.js";
-import {ScanText,Upload,LoaderCircle,CheckCircle2,AlertTriangle,RefreshCw} from "lucide-react";
+import {ScanText,Upload,LoaderCircle,CheckCircle2,AlertTriangle,RefreshCw,Copy,ChevronDown} from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 
 type Props={onExtracted:(text:string)=>void};
@@ -14,9 +14,9 @@ async function checkOCRService(){
   const response=await fetch(OCR_SERVICE+"/health",{signal:controller.signal});
   if(!response.ok)return{ready:false,model:"",error:"Local OCR service returned HTTP "+response.status};
   const data=await response.json() as {ready?:boolean;model?:string;error?:string};
-  return{ready:Boolean(data.ready),model:data.model??"",error:data.error};
+  return{ready:Boolean(data.ready),status:data.status??(data.ready?"ready":"loading"),model:data.model??"",error:data.error};
  }catch{
-  return{ready:false,model:"",error:"Local handwriting OCR is not running."};
+  return{ready:false,status:"offline",model:"",error:"The local Python OCR server is not running."};
  }finally{window.clearTimeout(timer)}
 }
 
@@ -39,7 +39,7 @@ export function ImageOcrImport({onExtracted}:Props){
  const [message,setMessage]=useState("");
  const [startPage,setStartPage]=useState(1);
  const [endPage,setEndPage]=useState(5);
- const [service,setService]=useState<{ready:boolean;model:string;error?:string}>({ready:false,model:""});
+ const [service,setService]=useState<{ready:boolean;status:string;model:string;error?:string}>({ready:false,status:"offline",model:""});
  const [checking,setChecking]=useState(false);
  const refreshService=useCallback(async()=>{
   setChecking(true);
@@ -47,7 +47,7 @@ export function ImageOcrImport({onExtracted}:Props){
   setService(result);
   setChecking(false);
  },[]);
- useEffect(()=>{void refreshService()},[refreshService]);
+ useEffect(()=>{\n  void refreshService();\n  const timer=window.setInterval(()=>{void refreshService()},5000);\n  return()=>window.clearInterval(timer);\n },[refreshService]);\n\n const copySetupCommand=async()=>{\n  try{await navigator.clipboard.writeText("bash scripts/start-ocr.sh");setMessage("Command copied. Run it in a terminal opened at the repository root.");}\n  catch{window.prompt("Copy this command and run it from the repository root","bash scripts/start-ocr.sh");}\n };
 
  const run=async(files:File[])=>{
   if(!files.length)return;
@@ -124,10 +124,10 @@ export function ImageOcrImport({onExtracted}:Props){
    <button type="button" disabled={busy} className={mode==="printed"?"active":""} onClick={()=>{setMode("printed");setMessage("");}}>Printed text</button>
   </div>
   {mode==="handwritten"&&<div className={"ocr-service-status "+(service.ready?"ready":"offline")}>
-   {service.ready?<CheckCircle2 size={14}/>:<AlertTriangle size={14}/>}
-   <div><strong>{service.ready?"Local handwritten OCR ready":"Local handwritten OCR is offline"}</strong><small>{service.ready?service.model:"Start services/ocr to enable handwriting recognition. The 3B model downloads once to your machine."}</small></div>
+   {service.ready?<CheckCircle2 size={14}/>:service.status==="loading"?<LoaderCircle size={14}/>:<AlertTriangle size={14}/>}
+   <div><strong>{service.ready?"Local handwritten OCR ready":service.status==="loading"?"Local OCR is loading the model":service.status==="error"?"Local OCR failed to load":"Local handwritten OCR is offline"}</strong><small>{service.ready?service.model:service.status==="loading"?"The Python service is running. The first model download can take several minutes; this status checks automatically.":service.error??"The browser cannot launch the Python service for security reasons. Start it from a terminal on this computer."}</small></div>
    <button type="button" disabled={checking||busy} onClick={()=>void refreshService()} title="Check the local OCR service"><RefreshCw size={13}/></button>
-  </div>}
+  </div>\n  {mode==="handwritten"&&!service.ready&&<details className="ocr-setup-details"><summary><ChevronDown size={13}/> How to start handwritten OCR</summary><p>Open a terminal in the <strong>pdf-study-lab repository folder</strong> and run this one command. Keep that terminal open while using handwriting OCR.</p><pre><code>bash scripts/start-ocr.sh</code></pre><button type="button" onClick={()=>void copySetupCommand()}><Copy size={12}/> Copy command</button><small>First run installs the local Python dependencies and downloads the 3B model from Hugging Face (about 7.5 GB). It is a one-time download. CPU works but is slow; a compatible NVIDIA GPU is recommended. When the terminal says the server is running, this panel will switch to Ready automatically.</small></details>}
   <div className="ocr-range">
    <label>PDF start page<input type="number" min="1" value={startPage} disabled={busy} onChange={e=>setStartPage(Math.max(1,Number(e.target.value)||1))}/></label>
    <label>PDF end page<input type="number" min="1" value={endPage} disabled={busy} onChange={e=>setEndPage(Math.max(1,Number(e.target.value)||1))}/></label>
@@ -136,6 +136,6 @@ export function ImageOcrImport({onExtracted}:Props){
   <label className="ocr-file"><Upload size={14}/> Choose images or PDFs<input type="file" accept="image/*,application/pdf,.pdf" multiple disabled={busy||(mode==="handwritten"&&!service.ready)} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length)void run(files);e.currentTarget.value="";}}/></label>
   {busy&&<div className="ocr-progress"><span style={{width:progress+"%"}}/></div>}
   {message&&<div className="ocr-status">{busy?<LoaderCircle size={13}/>:<CheckCircle2 size={13}/>} {message} {busy?progress+"%":""}</div>}
-  {mode==="handwritten"&&!service.ready&&<p className="ocr-setup-hint">Setup instructions: <code>services/ocr/README.md</code>. OCR runs locally; your image is not sent to a hosted provider.</p>}
+  {mode==="handwritten"&&service.ready&&<p className="ocr-setup-hint">Runs on this computer only. Images are sent to <code>127.0.0.1</code> and are not uploaded to a hosted OCR provider.</p>}
  </section>;
 }
