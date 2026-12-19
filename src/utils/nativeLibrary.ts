@@ -70,16 +70,24 @@ export function loadNativeStudyData(id: string): Promise<NativeStudyData> {
   return invoke<NativeStudyData>("load_document_study_data", { id });
 }
 
+const pendingStudyWrites = new Map<string, Promise<void>>();
+
 export function saveNativeStudyData(
   id: string,
   pins: unknown[],
   marks: unknown[],
   nextPinNumber: number
 ): Promise<void> {
-  return invoke("save_document_study_data", {
+  const previous = pendingStudyWrites.get(id) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(() => invoke("save_document_study_data", {
     id,
     pins,
     marks,
     nextPinNumber
-  });
+  }));
+  pendingStudyWrites.set(id, next);
+  void next.finally(() => {
+    if (pendingStudyWrites.get(id) === next) pendingStudyWrites.delete(id);
+  }).catch(() => undefined);
+  return next;
 }
