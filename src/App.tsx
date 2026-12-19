@@ -212,6 +212,7 @@ function App(){
   for(const target of annotation.links??[])edge(source,target);
   if(annotation.type==="text")for(const target of extractPointerTokens(annotation.text))edge(source,target);
  }
+ for(const note of data.notes){const noteUri=notePointer(note.id);for(const block of parseNoteBlocks(note.id,note.content))edge(noteUri,notePointer(note.id,block.id));}
  for(const book of allBooks){
   const bookUri=notePointer(book.id);
   for(const passage of book.passages)edge(bookUri,notePointer(book.id,passage.id));
