@@ -510,3 +510,6 @@ body{font-size:var(--ui-text);line-height:var(--ui-line)}
 .ocr-setup-details button{display:inline-flex;align-items:center;align-self:flex-start;gap:6px;padding:6px 9px;border:1px solid var(--espresso);border-radius:4px;background:var(--surface);color:var(--parchment);font-size:10px}
 .knowledge-graph .graph-controls>button{padding:6px 9px;border:1px solid var(--espresso);border-radius:5px;background:var(--surface);color:var(--muted);font-size:10px}
 .knowledge-graph .graph-controls>button.active{border-color:var(--gold);background:var(--surface-raised);color:var(--gold)}
+
+.ocr-service-status.loading{border-color:#80652f;background:rgba(194,141,57,.08);color:var(--gold)}
+.ocr-service-status.error{border-color:#80512d;background:rgba(128,81,45,.10);color:#ddb98d}
