@@ -212,10 +212,12 @@ function App() {
     setMarksByFile(current => ({ ...current, [fileId]: nextMarks }));
   };
 
-  const addMark = (fileId: string, mark: Omit<PDFMark, "id" | "createdAt" | "updatedAt">) => {
+  const addMark = (fileId: string, mark: Omit<PDFMark, "id" | "createdAt" | "updatedAt">): string => {
     const current = marksByFile[fileId] ?? [];
     const now = Date.now();
-    saveMarks(fileId, [...current, { ...mark, id: uid(), createdAt: now, updatedAt: now } as PDFMark]);
+    const id = uid();
+    saveMarks(fileId, [...current, { ...mark, id, createdAt: now, updatedAt: now } as PDFMark]);
+    return id;
   };
 
   const updateMark = (fileId: string, markId: string, patch: Partial<PDFMark>) => {
