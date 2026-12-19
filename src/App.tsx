@@ -176,6 +176,24 @@ function App() {
   useEffect(() => {
     let cancelled = false;
     const initialize = async () => {
+      if (isNativeDesktop()) {
+        try {
+          const root = await getNativeLibraryRoot();
+          if (cancelled) return;
+          if (!root) { setReady(true); return; }
+          setLibraryRoot(root);
+          const restored = await hydrateNativeLibrary();
+          if (cancelled) { Object.values(restored.urls).forEach(URL.revokeObjectURL); return; }
+          setFiles(restored.files);
+          setLocalUrls(restored.urls);
+          setPinsByFile(restored.pins);
+          setMarksByFile(restored.marks);
+          setReady(true);
+        } catch (error) {
+          if (!cancelled) { setLibrarySetupError(error instanceof Error ? error.message : "Could not open the Study Lab library."); setReady(true); }
+        }
+        return;
+      }
       const [storedPDFs, legacyWorkspace] = await Promise.all([
         loadLocalPDFs().catch(error => {
           console.warn("Could not restore locally uploaded PDFs.", error);
@@ -225,6 +243,35 @@ function App() {
     void initialize();
     return () => { cancelled = true; };
   }, []);
+
+  const createOrOpenLibrary = async () => {
+    setChoosingLibrary(true);
+    setLibrarySetupError("");
+    try {
+      const selected = await chooseNativeLibraryFolder();
+      if (!selected) return;
+      const root = await setNativeLibraryRoot(selected);
+      setLibraryRoot(root);
+      const restored = await hydrateNativeLibrary();
+      setFiles(restored.files);
+      setLocalUrls(restored.urls);
+      setPinsByFile(restored.pins);
+      setMarksByFile(restored.marks);
+      setReady(true);
+    } catch (error) {
+      setLibrarySetupError(error instanceof Error ? error.message : "Could not create the Study Lab library.");
+    } finally { setChoosingLibrary(false); }
+  };
+
+  const persistNativeStudy = (fileId: string, pins: StudyPin[], marks: PDFMark[]) => {
+    if (!fileId.startsWith("native:")) return;
+    const documentId = fileId.slice("native:".length);
+    const nextPin = Number(localStorage.getItem(pinCounterKey(fileId))) || nextPinNumber(pins);
+    void saveNativeStudyData(documentId, pins, marks, nextPin).catch(error => {
+      console.error("Could not save the Study Lab document metadata.", error);
+      setUploadStatus("A study-data save failed. Keep the application open and check the library folder is writable.");
+    });
+  };
 
   const selectedFile = files.find(file => file.id === selectedSource);
   const selectedPins = selectedSource ? pinsByFile[selectedSource] ?? [] : [];
