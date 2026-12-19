@@ -49,8 +49,11 @@ export function parsePointer(uri:string):KnowledgePointer|null{
    return{scheme:"note",noteId:resource,blockId:block};
   }
   if(prefix==="media"){
-   const params=new URLSearchParams(fragment),seconds=Number(params.get("t")??0);
-   return{scheme:"media",mediaId:resource,seconds:Number.isFinite(seconds)?Math.max(0,seconds):0};
+   const params=new URLSearchParams(fragment),rawSeconds=params.get("t");
+   if(rawSeconds===null)return null;
+   const seconds=Number(rawSeconds);
+   if(!Number.isFinite(seconds))return null;
+   return{scheme:"media",mediaId:resource,seconds:Math.max(0,seconds)};
   }
   if(prefix!=="pdf")return null;
   const params=new URLSearchParams(fragment),page=Math.max(1,Math.floor(Number(params.get("page")??1)));
