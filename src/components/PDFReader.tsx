@@ -571,7 +571,6 @@ export function PDFReader({
   const chooseTool = (tool: MarkTool) => {
     setActiveTool(tool);
     setSelectedMarkId(null);
-    setEditingTextMarkId(null);
     if (isAddingPin) onToggleAddPin();
   };
 
