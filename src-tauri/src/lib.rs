@@ -4,6 +4,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
+    io::Write,
 };
 use tauri::{AppHandle, Manager};
 
@@ -59,6 +60,15 @@ fn safe_id(id: &str) -> Result<&str, String> {
     Ok(id)
 }
 
+fn write_bytes_safely(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or_else(|| "Invalid storage path.".to_string())?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+    temp.write_all(bytes).map_err(|e| e.to_string())?;
+    temp.flush().map_err(|e| e.to_string())?;
+    temp.persist(path).map_err(|e| e.error.to_string())?;
+    Ok(())
+}
 fn write_json_safely<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let parent = path.parent().ok_or_else(|| "Invalid storage path.".to_string())?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -177,8 +187,8 @@ fn save_library_document(
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
 
     let write_result = (|| -> Result<(), String> {
-        fs::write(folder.join("original.pdf"), original_bytes).map_err(|e| e.to_string())?;
-        fs::write(folder.join("reading.pdf"), reading_bytes).map_err(|e| e.to_string())?;
+        write_bytes_safely(&folder.join("original.pdf"), &original_bytes)?;
+        write_bytes_safely(&folder.join("reading.pdf"), &reading_bytes)?;
         write_json_safely(&folder.join("study.json"), &DocumentStudyData::default())?;
         let added_at = SystemTime::now().duration_since(UNIX_EPOCH)
             .map_err(|e| e.to_string())?.as_millis() as u64;
