@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import JSZip from "jszip";
-import { BookOpen, FileText, Upload, Search, Network, NotebookPen, Plus, Link2, Download, X, BookMarked, Library, ArrowLeftRight, ZoomIn, ZoomOut, RotateCcw, History, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { BookOpen, FileText, Upload, Search, Network, NotebookPen, Plus, Link2, Download, X, BookMarked, Library, ArrowLeftRight, ZoomIn, ZoomOut, RotateCcw, History, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Folder, FolderPlus, Tag, BookOpenText } from "lucide-react";
 import { PDFAnnotationPanel } from "./components/PDFAnnotationPanel";
 import type { PDFAnnotation, NewPDFAnnotationInput, PDFStudyMetadata, PDFTextAnnotation } from "./components/pdfTypes";
 import { EMPTY_PDF_STUDY_METADATA,MARK_MEANINGS } from "./components/pdfTypes";
@@ -98,7 +98,7 @@ function App(){
  const selectedFile=files.find(f=>f.id===selectedSource);
  const activeNote=data.notes.find(n=>n.id===selectedNote);
  const passages=selectedBook?.passages??[];
- const visibleNotes=useMemo(()=>data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search))),[data.notes,search]);
+ const visibleNotes=useMemo(()=>data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")+" "+(n.tagIds??[]).map(id=>data.notes.find(tag=>tag.id===id)?.title??"").join(" ")).includes(normalizeArabic(search))),[data.notes,search]);
  const visibleNoteRows=useMemo(()=>{const ids=new Set(visibleNotes.map(n=>n.id));const rows:{note:StudyNote;depth:number}[]=[];const visited=new Set<string>();const visit=(note:StudyNote,depth:number)=>{if(visited.has(note.id))return;visited.add(note.id);rows.push({note,depth});visibleNotes.filter(child=>child.parentId===note.id).forEach(child=>visit(child,depth+1))};visibleNotes.filter(note=>!note.parentId||!ids.has(note.parentId)).forEach(note=>visit(note,0));visibleNotes.filter(note=>!visited.has(note.id)).forEach(note=>visit(note,0));return rows},[visibleNotes]);
  useEffect(()=>{if(!selectedBook||!focusPassageId)return;requestAnimationFrame(()=>document.getElementById("passage-"+focusPassageId)?.scrollIntoView({block:"center",behavior:"smooth"}))},[selectedBook?.id,focusPassageId]);
  const saveNote=(note:StudyNote)=>setData(d=>({...d,notes:d.notes.some(n=>n.id===note.id)?d.notes.map(n=>n.id===note.id?note:n):[note,...d.notes]}));
@@ -167,7 +167,7 @@ function App(){
    const highestExisting=annotations.reduce((highest,item)=>item.type==="pin"?Math.max(highest,item.number??0):highest,0);
    const number=Math.max(metadata.nextPinNumber??1,highestExisting+1);
    const noteId=uid();
-   const note:StudyNote={id:noteId,title:"Note "+number,content:"",createdAt:now,updatedAt:now,pinNumber:number,pinFileId:selectedSource,linkedPassages:[],linkedPdfAnnotations:[{fileId:selectedSource,fileName:selectedFile?.name??"PDF",annotationId:id,page:input.page,type:"pin"}],links:[],tags:[]};
+   const note:StudyNote={id:noteId,title:"Note "+number,content:"",createdAt:now,updatedAt:now,pinNumber:number,pinFileId:selectedSource,role:"rough",folderId:DEFAULT_FOLDER_BY_ROLE.rough,tagIds:[],linkedPassages:[],linkedPdfAnnotations:[{fileId:selectedSource,fileName:selectedFile?.name??"PDF",annotationId:id,page:input.page,type:"pin"}],links:[],tags:[]};
    const pin={...input,id,number,noteId,createdAt:now,updatedAt:now} as PDFAnnotation;
    saveAnnotations([...annotations,pin]);
    saveStudyMetadata({...metadata,nextPinNumber:number+1});
@@ -244,7 +244,7 @@ function App(){
    ...(annotation.type==="text"?extractPointerTokens(annotation.text):[])
   ].filter(target=>parsePointer(target)).map(target=>({source,target,createdAt:annotation.updatedAt}));
  });
- const tagReferences=data.notes.flatMap(note=>(note.tagIds??[]).map(tagId=>({source:notePointer(note.id),target:notePointer(tagId),createdAt:note.updatedAt})).filter(reference=>data.notes.some(item=>item.id===tagId&&item.role==="tag")));
+ const tagReferences=data.notes.flatMap(note=>(note.tagIds??[]).filter(tagId=>data.notes.some(item=>item.id===tagId&&item.role==="tag")).map(tagId=>({source:notePointer(note.id),target:notePointer(tagId),createdAt:note.updatedAt})));
  const allReferences=uniqueReferences([...noteReferences,...legacyNoteReferences,...connectionReferences,...annotationReferences,...tagReferences]);
  const graphNodeMap=new Map(graphBaseNodes.map(node=>[node.id,node]));
  for(const reference of allReferences){
@@ -277,7 +277,7 @@ function App(){
   addRecentPointer(uri,label,previewText,previewImage);
   if(!activeNote){
    const now=Date.now(),id=uid();
-   const note:StudyNote={id,title:"Notes for "+label,content:"",createdAt:now,updatedAt:now,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[]};
+   const note:StudyNote={id,title:"Notes for "+label,content:defaultNoteContent("source"),createdAt:now,updatedAt:now,role:"source",folderId:DEFAULT_FOLDER_BY_ROLE.source,tagIds:[],linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[]};
    setData(current=>({...current,notes:[note,...current.notes]}));
    setSelectedNote(id);
   }
