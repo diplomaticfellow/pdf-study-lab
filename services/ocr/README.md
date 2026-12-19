@@ -4,11 +4,13 @@ This service runs the open-weight **Arabic-English Handwritten OCR v3** model on
 
 - Model: `sherif1313/Arabic-English-handwritten-OCR-v3`
 - Model license: Apache-2.0 (check the model and training-data terms before redistribution)
+- Pinned model revision: `a404b5b` (override with `OCR_MODEL_REVISION` if deliberately changing it)
 - Base: Qwen2.5-VL-3B-Instruct
 - Model download: approximately 7.5 GB
 - Input: one page/photo image at a time
 - Service binds to `127.0.0.1:8765`; uploaded images are processed in memory and are not written to disk.
 - Transcriptions are drafts and must be corrected by a human.
+- The model author's loading example requires Transformers `trust_remote_code=True`. This permits Python code from the pinned Hugging Face repository revision to execute locally. Keep the revision pinned and review the model repository before changing it.
 
 The model publisher reports strong Arabic/English handwriting results, but its headline figures are publisher-reported and are not a guarantee for your handwriting, notebook layout, or scans. The UI does not treat confidence as proof of correctness.
 
