@@ -143,3 +143,80 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .pin-note-actions>span { flex-basis: 100%; }
   .pin-note-actions .primary-button { margin-left: auto; }
 }
+
+
+/* PDF page annotations: intentionally independent from pin-linked study notes. */
+.annotation-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: #1d2030;
+}
+.annotation-tool-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.annotation-tool {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #24283b;
+  color: #aeb8dc;
+  font-size: 10px;
+  cursor: pointer;
+}
+.annotation-tool:hover, .annotation-tool.active { border-color: #6d89c7; background: #2e3b5d; color: #e0e6ff; }
+.annotation-tool input { display: none; }
+.image-tool { margin: 0; }
+.annotation-colors { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.annotation-color { width: 16px; height: 16px; padding: 0; border: 2px solid transparent; border-radius: 50%; }
+.annotation-color.active { outline: 2px solid #d5dcf8; outline-offset: 2px; }
+.annotation-star-select { min-height: 30px; padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; background: #202335; color: var(--bright); font-size: 11px; }
+.reader-mark-rect { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: pointer; }
+.reader-mark-rect.highlight { border: 1px solid transparent; }
+.reader-mark-rect.bracket { border-right: 2px solid; border-left: 2px solid; border-top: 2px solid; border-bottom: 2px solid; border-radius: 2px; }
+.reader-mark-rect.crop { border: 2px dashed; background: #7aa2f714; }
+.reader-mark-rect.selected { outline: 2px solid #bb9af7; outline-offset: 2px; }
+.reader-mark-underline { position: absolute; height: 3px; padding: 0; border: 0; border-radius: 3px; transform-origin: left center; cursor: pointer; pointer-events: auto; }
+.reader-mark-underline.selected { box-shadow: 0 0 0 3px #bb9af766; }
+.reader-mark-symbol { position: absolute; padding: 0 3px; border: 0; background: transparent; transform: translate(-50%, -50%); color: #7aa2f7; font-size: 21px; font-weight: 850; line-height: 1.05; text-shadow: 0 1px 2px #fff, 0 0 4px #fff; cursor: pointer; pointer-events: auto; }
+.reader-mark-symbol.selected { outline: 2px solid #bb9af7; outline-offset: 2px; background: #1a1b2680; }
+.reader-mark-text { position: absolute; display: block; padding: 5px 7px; border: 1px solid transparent; border-radius: 3px; background: #ffffffd9; color: #202335; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.45; cursor: pointer; pointer-events: auto; }
+.reader-mark-text.selected { border-color: #bb9af7; box-shadow: 0 0 0 2px #bb9af755; }
+.reader-mark-image { position: absolute; display: block; padding: 0; border: 1px solid transparent; background: transparent; cursor: pointer; pointer-events: auto; }
+.reader-mark-image img { width: 100%; height: 100%; object-fit: contain; }
+.reader-mark-image.selected { border: 2px solid #bb9af7; }
+.reader-mark-preview { position: absolute; z-index: 10; box-sizing: border-box; border: 2px dashed; pointer-events: none; }
+.reader-mark-preview.highlight { opacity: .45; }
+.reader-mark-preview.bracket { background: transparent !important; }
+.reader-mark-preview.crop { background: #7aa2f714; }
+.annotation-list { display: flex; max-height: 105px; flex-direction: column; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); background: #1d2030; }
+.annotation-list-heading { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .12em; }
+.annotation-list-heading span { color: #b9c8f9; font-variant-numeric: tabular-nums; }
+.annotation-list-items { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.annotation-list-item { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; min-height: 27px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 6px; background: #24283b; color: #aeb8dc; }
+.annotation-list-item.selected { border-color: #7aa2f7; background: #2b3554; color: var(--bright); }
+.annotation-list-item button { display: inline-flex; min-height: 23px; align-items: center; justify-content: center; padding: 0 5px; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 10px; white-space: nowrap; }
+.annotation-list-item button:hover { background: #414868; color: white; }
+.annotation-list-select { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+.annotation-text-dialog { display: flex; width: min(580px, 100%); flex-direction: column; gap: 12px; padding: 18px; border: 1px solid #414868; border-radius: 12px; background: #202335; box-shadow: 0 24px 90px #000a; }
+.annotation-text-dialog header, .annotation-text-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.annotation-text-dialog header strong { color: var(--bright); font-size: 13px; }
+.annotation-text-dialog header button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.annotation-text-dialog textarea { width: 100%; min-height: 190px; resize: vertical; padding: 11px; border: 1px solid var(--border); border-radius: 7px; outline: none; background: #191c2b; color: var(--bright); font-size: 13px; line-height: 1.7; }
+.annotation-text-dialog textarea:focus { border-color: #627db8; }
+.annotation-text-dialog footer { justify-content: flex-end; }
+.annotation-text-dialog footer button { min-height: 34px; }
+
+@media (max-width: 860px) {
+  .annotation-toolbar { align-items: flex-start; }
+  .annotation-colors { width: 100%; }
+  .annotation-tool span { display: none; }
+  .annotation-tool { width: 32px; padding: 0; }
+}
