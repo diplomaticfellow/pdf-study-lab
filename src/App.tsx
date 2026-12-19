@@ -528,6 +528,23 @@ function App() {
   return (
     <main className="app-shell">
       {mode === "library" && (
+        isNativeDesktop() && !libraryRoot ? (
+          <section className="library-page library-setup-page">
+            <header className="library-header">
+              <div className="brand-mark"><FileText size={19}/></div>
+              <div className="brand-copy"><h1>Study Lab</h1><p>Your study materials stay in a folder you control.</p></div>
+            </header>
+            <section className="library-setup-card">
+              <FolderOpen size={38}/>
+              <h2>Choose your Study Lab library folder</h2>
+              <p>Imported PDFs, reading copies, numbered pin notes and PDF annotations will be stored inside this folder. You can back it up or move it like any other folder.</p>
+              <button type="button" className="primary-button" onClick={() => void createOrOpenLibrary()} disabled={choosingLibrary}>
+                <FolderOpen size={16}/>{choosingLibrary ? "Opening folder picker…" : "Choose library folder"}
+              </button>
+              {librarySetupError && <p className="library-setup-error" role="alert">{librarySetupError}</p>}
+            </section>
+          </section>
+        ) : (
         <section className="library-page">
           <header className="library-header">
             <div className="brand-mark"><FileText size={19}/></div>
@@ -603,9 +620,10 @@ function App() {
           </section>
 
           <footer className="library-footer">
-            PDF pages are stored as rasterized images. Search covers pin notes and annotations, never the words printed on a PDF page.
+            {isNativeDesktop() ? "Library folder: " + (libraryRoot ?? "") + " · PDFs and study data are stored locally." : "PDF pages are stored as rasterized images. Search covers pin notes and annotations, never the words printed on a PDF page."}
           </footer>
         </section>
+        )
       )}
 
       {mode === "study" && selectedFile && (
