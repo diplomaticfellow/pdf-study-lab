@@ -271,6 +271,10 @@ mod tests {
             name: "Second book.pdf".to_string(),
             added_at: 5678,
         }];
+        let document_directory = directory.path().join("documents").join("doc-456");
+        fs::create_dir_all(&document_directory).expect("create document folder");
+        fs::write(document_directory.join("reading.pdf"), b"%PDF-1.4").expect("write PDF marker");
+        write_json_safely(&document_directory.join("document.json"), &replacement[0]).expect("write document metadata");
         write_json_safely(&path, &replacement).expect("atomically replace existing index");
         let restored = read_index(directory.path()).expect("read index");
         assert_eq!(restored.len(), 1);
