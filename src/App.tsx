@@ -473,15 +473,15 @@ function App() {
         const rasterized = await rasterizePdfForLibrary(file, (page, total) => {
           setUploadStatus("Rasterizing " + file.name + " · page " + page + " of " + total);
         });
-        const id = uid();
-        const entryId = "local:" + id;
-        await saveLocalPDF({
-          id,
-          name: file.name,
-          blob: rasterized,
-          originalBlob: file,
-          addedAt: Date.now()
-        });
+        let entryId: string;
+        if (isNativeDesktop()) {
+          const saved = await saveNativeDocument(file.name, file, rasterized);
+          entryId = "native:" + saved.id;
+        } else {
+          const id = uid();
+          entryId = "local:" + id;
+          await saveLocalPDF({ id, name: file.name, blob: rasterized, originalBlob: file, addedAt: Date.now() });
+        }
         additions.push({ id: entryId, path: entryId, name: file.name });
         urls[entryId] = URL.createObjectURL(rasterized);
         emptyPins[entryId] = [];
