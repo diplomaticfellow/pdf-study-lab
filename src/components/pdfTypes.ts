@@ -21,6 +21,8 @@ export interface PDFAnnotationMeta {
 export interface PDFHighlightAnnotation extends PDFAnnotationMeta { type:"highlight"; x:number; y:number; w:number; h:number; text?:string; }
 export interface PDFUnderlineAnnotation extends PDFAnnotationMeta { type:"underline"; x1:number; y1:number; x2:number; y2:number; text?:string; }
 export interface PDFBracketAnnotation extends PDFAnnotationMeta { type:"bracket"; x:number; y:number; w:number; h:number; }
+/** A non-destructive rectangular pointer to a region of the original PDF page. */
+export interface PDFCropAnnotation extends PDFAnnotationMeta { type:"crop"; x:number; y:number; w:number; h:number; }
 export type PDFRevisionSymbol="tick"|"square"|"arrow"|"optional-arrow"|"star"|"memorise";
 export type PDFMarkMeaning={
  importance?:0|1|2|3|4|5|6|7;
@@ -66,7 +68,7 @@ export interface PDFImageAnnotation extends PDFAnnotationMeta {
  src:string;
  alt?:string;
 }
-export type PDFAnnotation=PDFHighlightAnnotation|PDFUnderlineAnnotation|PDFBracketAnnotation|PDFSymbolAnnotation|PDFPinAnnotation|PDFTextAnnotation|PDFImageAnnotation;
+export type PDFAnnotation=PDFHighlightAnnotation|PDFUnderlineAnnotation|PDFBracketAnnotation|PDFSymbolAnnotation|PDFPinAnnotation|PDFTextAnnotation|PDFImageAnnotation|PDFCropAnnotation;
 type WithoutAnnotationMetadata<T> = T extends PDFAnnotationMeta ? Omit<T,"id"|"createdAt"|"updatedAt"> : never;
 export type NewPDFAnnotationInput = WithoutAnnotationMetadata<PDFAnnotation>;
 export interface PDFSourceKey { id:string; code:string; label:string; color:string; }
