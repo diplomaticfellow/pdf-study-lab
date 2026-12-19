@@ -187,6 +187,7 @@ function PageSurface({
   const [drawStart, setDrawStart] = useState<{ x: number; y: number } | null>(null);
   const [drawPoint, setDrawPoint] = useState<{ x: number; y: number } | null>(null);
   const [interactionPreview, setInteractionPreview] = useState<PDFMark | null>(null);
+  const [focusNewText, setFocusNewText] = useState(false);
 
   useEffect(() => {
     const element = frameRef.current;
@@ -201,6 +202,15 @@ function PageSurface({
     observer.observe(element);
     return () => observer.disconnect();
   }, [scrollRoot]);
+
+  useEffect(() => {
+    if (!focusNewText || !selectedMarkId || activeTool !== "select") return;
+    const frame = window.requestAnimationFrame(() => {
+      frameRef.current?.querySelector<HTMLElement>(`[data-mark-id="${selectedMarkId}"] [contenteditable="true"]`)?.focus();
+    });
+    setFocusNewText(false);
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusNewText, selectedMarkId, activeTool]);
 
   useEffect(() => {
     if (!nearViewport || !canvasRef.current) return;
@@ -327,6 +337,7 @@ function PageSurface({
         fontSize: 16, text: ""
       });
       onSelectMark(id);
+      setFocusNewText(true);
       onTextMarkPlaced();
     } else {
       const symbol = activeTool as PDFMarkSymbol;
@@ -400,14 +411,13 @@ function PageSurface({
                 textDecoration: mark.underline ? "underline" : "none",
                 textAlign: mark.textAlign || "left"
               }}
-              onInput={event => onUpdateMark(mark.id, { text: event.currentTarget.innerText })}
               onBlur={event => onUpdateMark(mark.id, { text: event.currentTarget.innerText })}
             >{mark.text}</div>;
           } else if (mark.type === "image" && mark.src) {
             visual = <img className="reader-mark-image-visual" src={mark.src} alt={mark.alt || "PDF annotation image"}/>;
           }
           return (
-            <div key={mark.id} data-reader-marker className={"reader-mark-object mark-" + mark.type + (selected ? " selected" : "") + (mark.locked ? " locked" : "")}
+            <div key={mark.id} data-reader-marker data-mark-id={mark.id} className={"reader-mark-object mark-" + mark.type + (selected ? " selected" : "") + (mark.locked ? " locked" : "")}
               style={wrapperStyle} {...interactionProps}>
               {visual}
               {selected && !mark.locked && renderHandles(mark)}
@@ -448,6 +458,7 @@ export function PDFReader({
   const [pageProxies, setPageProxies] = useState<PDFPageProxy[]>([]);
   const [containerWidth, setContainerWidth] = useState(900);
   const [zoom, setZoom] = useState(1);
+  const previousZoom = useRef(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTool, setActiveTool] = useState<MarkTool>("select");
@@ -515,11 +526,30 @@ export function PDFReader({
   const renderedPageSizes = pageSizes.map(size => ({ width: size.width * fitScale * zoom, height: size.height * fitScale * zoom }));
 
   useEffect(() => {
+    const element = scrollRef.current;
+    const previous = previousZoom.current;
+    if (element && previous !== zoom && previous > 0) {
+      const ratio = zoom / previous;
+      element.scrollTop *= ratio;
+      element.scrollLeft *= ratio;
+    }
+    previousZoom.current = zoom;
+  }, [zoom]);
+
+  useEffect(() => {
     if (!renderedPageSizes.length) return;
     const target = Math.max(1, Math.min(renderedPageSizes.length, initialPage.current));
     const frame = pageRefs.current[target];
     if (frame) frame.scrollIntoView({ block: "start" });
   }, [pageSizes.length]);
+
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    // Firefox and Chromium expose desktop trackpad pinch as a Ctrl+wheel event.
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    const factor = Math.exp(-event.deltaY * .008);
+    setZoom(current => Math.max(.5, Math.min(4, current * factor)));
+  };
 
   const handleScroll = () => {
     const element = scrollRef.current;
@@ -560,7 +590,7 @@ export function PDFReader({
   const exportMarks = async () => {
     setExporting(true);
     try {
-      await exportAnnotatedPdf(pdfUrl, title, marks as unknown as PDFAnnotation[]);
+      await exportAnnotatedPdf(pdfUrl, title, marks.filter(mark => mark.type !== "text" || !!mark.text?.trim()) as unknown as PDFAnnotation[]);
     } catch (cause) {
       window.alert(cause instanceof Error ? cause.message : "Could not export this annotated PDF.");
     } finally { setExporting(false); }
@@ -691,7 +721,7 @@ export function PDFReader({
           </aside>
         )}
 
-        <div ref={scrollRef} className={(isAddingPin || activeTool !== "select") ? "reader-scroll placing-pin" : "reader-scroll"} onScroll={handleScroll}>
+        <div ref={scrollRef} className={(isAddingPin || activeTool !== "select") ? "reader-scroll placing-pin" : "reader-scroll"} onScroll={handleScroll} onWheel={handleWheel}>
           {loading && <div className="reader-state">Opening rasterized PDF…</div>}
           {error && <div className="reader-state reader-error">{error}</div>}
           {!loading && !error && pdf && pageSizes.map((size, index) => {
