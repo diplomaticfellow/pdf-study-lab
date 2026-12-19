@@ -38,7 +38,7 @@ export const MARK_MEANINGS:Record<PDFRevisionSymbol,PDFMarkMeaning>={
  star:{importance:1,label:"Graded importance; 1–7 stars"},
  memorise:{importance:6,action:"memorise",label:"Memorise exact wording (āyah, ḥadīth, poetry, or quotation)"}
 };
-export interface PDFSymbolAnnotation extends PDFAnnotationMeta { type:"symbol"; x:number; y:number; symbol:PDFRevisionSymbol; stars?:1|2|3|4|5|6|7; arrowStars?:1|2|3; }
+export interface PDFSymbolAnnotation extends PDFAnnotationMeta { type:"symbol"; x:number; y:number; symbol:PDFRevisionSymbol; stars?:1|2|3|4|5|6|7; size?:number; arrowStars?:1|2|3; }
 export interface PDFPinAnnotation extends PDFAnnotationMeta { type:"pin"; x:number; y:number; number?:number; noteId?:string; }
 export interface PDFTextAnnotation extends PDFAnnotationMeta {
  type:"text";
