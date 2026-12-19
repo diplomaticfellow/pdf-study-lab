@@ -1,5 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import type { PDFDocumentProxy } from "pdfjs-dist/types/src/display/api";
 
 export type RasterizeProgress = (page:number,total:number)=>void;
 
@@ -21,15 +22,10 @@ interface RenderedPage {
 }
 
 async function renderPageToJpeg(
- source:Awaited<ReturnType<NonNullable<unknown>>>,
+ source:PDFDocumentProxy,
  pageNumber:number
 ):Promise<RenderedPage>{
- const document=source as {getPage:(number:number)=>Promise<{
-  getViewport:(options:{scale:number})=>{width:number;height:number};
-  render:(options:Record<string,unknown>)=>{promise:Promise<void>};
-  cleanup:()=>void
- }>};
- const page=await document.getPage(pageNumber);
+ const page=await source.getPage(pageNumber);
  const originalViewport=page.getViewport({scale:1});
  const scale=Math.min(
   TARGET_SCALE,
@@ -55,7 +51,6 @@ async function renderPageToJpeg(
   page.cleanup();
  }
 }
-
 function documentCanvas():HTMLCanvasElement {
  return document.createElement("canvas");
 }
