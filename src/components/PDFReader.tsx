@@ -89,6 +89,10 @@ function symbolGlyph(mark: PDFMark): string {
   return "★".repeat(mark.stars || 1);
 }
 
+function isLockableMark(mark: PDFMark): boolean {
+  return mark.type === "highlight" || mark.type === "bracket" || mark.type === "crop" || mark.type === "text" || mark.type === "image";
+}
+
 function markBounds(mark: PDFMark) {
   if (mark.type === "symbol") {
     const size = Math.max(.014, Number(mark.size) || .026);
@@ -407,6 +411,12 @@ function PageSurface({
               style={wrapperStyle} {...interactionProps}>
               {visual}
               {selected && !mark.locked && renderHandles(mark)}
+              {selected && isLockableMark(mark) && <button type="button" data-reader-marker className="reader-mark-lock-control"
+                title={mark.locked ? "Unlock annotation" : "Lock annotation"} aria-label={mark.locked ? "Unlock annotation" : "Lock annotation"}
+                onPointerDown={event => event.stopPropagation()}
+                onClick={event => { event.stopPropagation(); onUpdateMark(mark.id, { locked: !mark.locked }); }}>
+                {mark.locked ? <Lock size={12}/> : <Unlock size={12}/>}
+              </button>}
             </div>
           );
         })}
@@ -598,8 +608,6 @@ export function PDFReader({
     setSelectedMarkId(null);
   };
 
-  const lockable = (mark: PDFMark) => mark.type === "highlight" || mark.type === "bracket" || mark.type === "crop" || mark.type === "text" || mark.type === "image";
-
   return (
     <section className="reader-shell">
       <header className="reader-toolbar">
@@ -696,10 +704,6 @@ export function PDFReader({
           <div className="annotation-list-items">
             {pageMarks.map(mark => <div key={mark.id} className={selectedMarkId === mark.id ? "annotation-list-item selected" : "annotation-list-item"}>
               <button type="button" className="annotation-list-select" onClick={() => setSelectedMarkId(mark.id)}>{markLabel(mark)}</button>
-              {lockable(mark) && <button type="button" className="annotation-lock-button" title={mark.locked ? "Unlock annotation" : "Lock annotation"}
-                aria-label={mark.locked ? "Unlock annotation" : "Lock annotation"} onClick={() => onUpdateMark(mark.id, { locked: !mark.locked })}>
-                {mark.locked ? <Lock size={13}/> : <Unlock size={13}/>}
-              </button>}
               <button type="button" title="Delete annotation" onClick={() => { onDeleteMark(mark.id); if (selectedMarkId === mark.id) setSelectedMarkId(null); }}><Trash2 size={13}/></button>
             </div>)}
           </div>
