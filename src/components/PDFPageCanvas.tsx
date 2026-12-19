@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Trash2, X, Link2 } from "lucide-react";
+import { Check, Trash2, X, Link2, BookOpen } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
 import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation, PDFImageAnnotation, PDFCropAnnotation } from "./pdfTypes";
-import { pdfSelectionPointer,pointerUriForAnnotation,parsePointer } from "../utils/pointers";
+import { pdfSelectionPointer,pointerUriForAnnotation } from "../utils/pointers";
 import { formatTimestamp } from "./pdfTypes";
 
 export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | "pin" | PDFRevisionSymbol;
@@ -14,7 +14,7 @@ interface PDFPageCanvasProps {
  onUpdateText:(id:string,updates:Partial<Pick<PDFTextAnnotation,"text"|"x"|"y"|"w"|"h"|"fontSize"|"fontFamily"|"bold"|"italic"|"underline"|"textColor"|"backgroundColor"|"backgroundOpacity"|"textAlign"|"padding">>)=>void;
  onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
  onDeleteAnnotation:(id:string)=>void; onOpenPin:(noteId:string)=>void; onJumpToLectureTimestamp:(lessonNumber:number|undefined,seconds:number)=>void;
- focusPointer?:string|null;onOpenPointer?:(uri:string)=>void;onCreateReference?:(sourceUri:string,targetUri:string)=>void;onRegisterPointer?:(uri:string,label:string,previewText?:string)=>void;onEmbedPointer?:(uri:string,label:string,previewText?:string,previewImage?:string)=>void;
+ focusPointer?:string|null;onOpenPointer?:(uri:string)=>void;onRegisterPointer?:(uri:string,label:string,previewText?:string)=>void;onEmbedPointer?:(uri:string,label:string,previewText?:string,previewImage?:string)=>void;
  registerPageElement:(pageNumber:number,el:HTMLDivElement|null)=>void;
 }
 type Point={x:number;y:number};
@@ -33,7 +33,7 @@ function alphaColor(color:string,opacity:number){
 const FONT_STACKS={auto:"inherit",sans:"Arial, sans-serif",serif:"Georgia, serif",arabic:'Amiri, "Noto Naskh Arabic", serif'} as const;
 
 export function PDFPageCanvas(props:PDFPageCanvasProps){
- const {pdfDoc,pdfId,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,activeArrowStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,onOpenPointer,onCreateReference,focusPointer,onRegisterPointer,onEmbedPointer,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
+ const {pdfDoc,pdfId,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,activeArrowStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,onOpenPointer,focusPointer,onRegisterPointer,onEmbedPointer,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
  const wrapperRef=useRef<HTMLDivElement|null>(null),canvasRef=useRef<HTMLCanvasElement|null>(null),overlayRef=useRef<HTMLDivElement|null>(null);
  const [isNearViewport,setIsNearViewport]=useState(pageNumber<=3);
  const [baseSize,setBaseSize]=useState<{width:number;height:number}|null>(null);
@@ -310,7 +310,7 @@ const getRelativeCoords=(clientX:number,clientY:number):Point=>{
      const fontFamily=item.fontFamily==="arabic"?FONT_STACKS.arabic:item.fontFamily==="serif"?FONT_STACKS.serif:item.fontFamily==="sans"?FONT_STACKS.sans:(isArabic(item.text)?FONT_STACKS.arabic:FONT_STACKS.auto);
      return <div key={item.id} data-annot-ui onPointerDown={event=>startMove(event,item)} onClick={event=>{event.stopPropagation();setSelectedTextId(item.id);setSelectedSymbolId(null);setSelectedImageId(null)}} onDoubleClick={event=>{event.stopPropagation();setEditingTextId(item.id);setEditText(item.text)}} style={{position:"absolute",left:rect.x*100+"%",top:rect.y*100+"%",width:rect.w*100+"%",height:rect.h*100+"%",outline:selected?"1px dashed #c28d39":"none",backgroundColor:alphaColor(item.backgroundColor||"#fff0c8",item.backgroundOpacity??0),color:item.textColor||"#171310",fontSize:(item.fontSize||14)*zoom+"px",fontFamily,fontWeight:item.bold?"700":"400",fontStyle:item.italic?"italic":"normal",textDecoration:item.underline?"underline":"none",textAlign:item.textAlign||"left",padding:(item.padding??0)*zoom+"px",lineHeight:1.28,whiteSpace:"pre-wrap",overflow:"visible",overflowWrap:"anywhere",cursor:activeTool==="select"?"move":"text",userSelect:editing?"text":"none"}}>
       {selected&&!editing&&<div data-annot-ui data-annot-control style={{position:"absolute",left:0,bottom:"100%",display:"flex",alignItems:"center",gap:3,padding:"3px 4px",background:"#171310",border:"1px solid #c28d39",zIndex:40,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0005"}} onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}>
-       <button type="button" title="Copy permanent pointer to this text annotation" onClick={async()=>{const uri=pointerUriForAnnotation(pdfId,item);onRegisterPointer?.(uri,"Text annotation · p. "+pageNumber,item.text);try{await navigator.clipboard.writeText(uri)}catch{window.prompt("Copy annotation pointer",uri)}}} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer",fontSize:10}}><Link2 size={12}/></button><button type="button" title="Connect this annotation to another pointer" onClick={()=>{const target=window.prompt("Paste a destination pointer URI (note://, pdf://, media://):");if(!target)return;if(!parsePointer(target)){window.alert("That is not a valid Study Lab pointer URI.");return;}onCreateReference?.(pointerUriForAnnotation(pdfId,item),target)}} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer",fontSize:10}}><Link2 size={12}/><span className="sr-only">Connect</span></button>
+       <button type="button" title="Copy permanent pointer to this text annotation" onClick={async()=>{const uri=pointerUriForAnnotation(pdfId,item);onRegisterPointer?.(uri,"Text annotation · p. "+pageNumber,item.text);try{await navigator.clipboard.writeText(uri)}catch{window.prompt("Copy annotation pointer",uri)}}} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer",fontSize:10}}><Link2 size={12}/></button><button type="button" title="Add this text annotation to a study note" onClick={()=>onEmbedPointer?.(pointerUriForAnnotation(pdfId,item),"Text annotation · p. "+pageNumber,item.text)} style={{color:"#f0e5d2",background:"transparent",border:0,cursor:"pointer",fontSize:10}}><BookOpen size={12}/><span className="sr-only">Add to note</span></button>
        <button type="button" title="Bold" onClick={()=>onUpdateText(item.id,{bold:!item.bold})} style={{background:item.bold?"#710912":"transparent",color:"#f0e5d2",border:0,padding:"2px 5px",fontWeight:900}}>B</button>
        <button type="button" title="Italic" onClick={()=>onUpdateText(item.id,{italic:!item.italic})} style={{background:item.italic?"#710912":"transparent",color:"#f0e5d2",border:0,padding:"2px 5px",fontStyle:"italic"}}>I</button>
        <button type="button" title="Underline" onClick={()=>onUpdateText(item.id,{underline:!item.underline})} style={{background:item.underline?"#710912":"transparent",color:"#f0e5d2",border:0,padding:"2px 5px",textDecoration:"underline"}}>U</button>
