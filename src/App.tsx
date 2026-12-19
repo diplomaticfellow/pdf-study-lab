@@ -190,7 +190,7 @@ function App() {
           setMarksByFile(restored.marks);
           setReady(true);
         } catch (error) {
-          if (!cancelled) { setLibrarySetupError(error instanceof Error ? error.message : "Could not open the Study Lab library."); setReady(true); }
+          if (!cancelled) { setLibraryRoot(null); setLibrarySetupError(error instanceof Error ? error.message : "Could not open the Study Lab library."); setReady(true); }
         }
         return;
       }
@@ -259,6 +259,7 @@ function App() {
       setMarksByFile(restored.marks);
       setReady(true);
     } catch (error) {
+      setLibraryRoot(null);
       setLibrarySetupError(error instanceof Error ? error.message : "Could not create the Study Lab library.");
     } finally { setChoosingLibrary(false); }
   };
