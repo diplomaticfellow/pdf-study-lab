@@ -73,11 +73,20 @@ def load_model() -> None:
         raise
 
 
+async def load_model_in_background() -> None:
+    try:
+        await asyncio.to_thread(load_model)
+    except Exception:
+        # load_model stores the exception for /health and logs its traceback.
+        # Consume it here so asyncio does not report an unhandled task exception.
+        return
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Start the HTTP server immediately so /health can report model-download
     # and model-loading progress instead of looking offline for several minutes.
-    loader = asyncio.create_task(asyncio.to_thread(load_model))
+    loader = asyncio.create_task(load_model_in_background())
     yield
     if not loader.done():
         loader.cancel()
