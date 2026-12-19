@@ -79,7 +79,7 @@ export function RichNoteEditor({content,onChange,linkTargets=[],onCreateLink,onO
  return <div className="rich-editor" onClickCapture={handleReferenceClick}>
   <div className="rich-toolbar">{tools.map(tool=><button key={tool.label} type="button" title={tool.label} aria-label={tool.label} className={tool.active?"tool-active":""} onMouseDown={event=>event.preventDefault()} onClick={tool.run}>{tool.icon}</button>)}
    <button type="button" title="Insert an image" aria-label="Insert an image" onMouseDown={event=>event.preventDefault()} onClick={()=>imageInput.current?.click()}><ImagePlus size={14}/></button>
-   {linkTargets.length>0&&<select aria-label="Insert internal reference" title="Link to a note, pin, PDF mark, passage or PDF" defaultValue="" onMouseDown={event=>event.preventDefault()} onChange={event=>{const target=linkTargets.find(item=>item.id===event.target.value);if(target)insertReference(target);event.currentTarget.value=""}}><option value="">Link to…</option>{linkTargets.map(target=><option key={target.id} value={target.id}>{target.label}</option>)}</select>}
+   {linkTargets.length>0&&<select aria-label="Insert internal reference" title="Link to a note, pin, PDF mark, passage or PDF" defaultValue="" onChange={event=>{const target=linkTargets.find(item=>item.id===event.target.value);if(target)insertReference(target);event.currentTarget.value=""}}><option value="">Link to…</option>{linkTargets.map(target=><option key={target.id} value={target.id}>{target.label}</option>)}</select>}
    <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event=>{const file=event.target.files?.[0];event.currentTarget.value="";if(file)void insertImage(file)}}/>
   </div>
   <EditorContent editor={editor}/>
