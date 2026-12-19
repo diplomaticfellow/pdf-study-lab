@@ -57,7 +57,13 @@ This version is browser-local:
 
 There are no accounts, server uploads or cross-device sync. Browser data clearing can remove local PDFs, pin notes and annotations. Keep your own copies of the original PDFs. A production multi-user version would need authentication, a database for pin and annotation metadata, and private object storage for PDFs; that backend is not implemented here.
 
-## Run locally
+## Windows desktop application
+
+Study Lab is being transitioned to a Windows-first Tauri desktop application. The existing React/TypeScript interface and PDF reader are retained inside a native, resizable desktop window. The window has a 780 × 560 minimum size and can be resized or maximized; the frontend remains responsive within the available window.
+
+The first desktop scaffold is in `src-tauri/`. The native shell currently wraps the existing interface. The current IndexedDB/localStorage persistence still uses the WebView's per-user application data; the next storage milestone is to move PDFs and study metadata into an explicit user-selected Study Lab library folder. Do not treat this initial shell as the completed folder-based storage migration.
+
+### Run the web development version
 
 Requirements: Node.js 24 or later.
 
@@ -66,4 +72,24 @@ npm install
 npm run dev
 ```
 
-Then open the Vite URL shown in the terminal.
+### Run the Windows desktop development version
+
+Requirements:
+- Windows 10/11
+- Node.js 24 or later
+- Rust stable with the MSVC toolchain
+- Microsoft C++ Build Tools (MSVC)
+- Microsoft Edge WebView2 Runtime
+
+```bash
+npm install
+npm run desktop:dev
+```
+
+### Build the Windows executable
+
+```bash
+npm run desktop:build -- --no-bundle
+```
+
+The Windows CI workflow also builds the desktop executable and uploads it as a 14-day GitHub Actions artifact. Installer packaging (MSI/NSIS), the user-selected on-disk library, and the Google Drive integration are subsequent milestones.
