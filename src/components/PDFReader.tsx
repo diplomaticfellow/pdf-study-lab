@@ -188,6 +188,7 @@ function PageSurface({
   const [drawPoint, setDrawPoint] = useState<{ x: number; y: number } | null>(null);
   const [interactionPreview, setInteractionPreview] = useState<PDFMark | null>(null);
   const [focusNewText, setFocusNewText] = useState(false);
+  const [editingTextMarkId, setEditingTextMarkId] = useState<string | null>(null);
 
   useEffect(() => {
     const element = frameRef.current;
@@ -204,13 +205,13 @@ function PageSurface({
   }, [scrollRoot]);
 
   useEffect(() => {
-    if (!focusNewText || !selectedMarkId || activeTool !== "select") return;
+    if ((!focusNewText && !editingTextMarkId) || !selectedMarkId || activeTool !== "select") return;
     const frame = window.requestAnimationFrame(() => {
       frameRef.current?.querySelector<HTMLElement>(`[data-mark-id="${selectedMarkId}"] [contenteditable="true"]`)?.focus();
     });
     setFocusNewText(false);
     return () => window.cancelAnimationFrame(frame);
-  }, [focusNewText, selectedMarkId, activeTool]);
+  }, [focusNewText, selectedMarkId, activeTool, editingTextMarkId]);
 
   useEffect(() => {
     if (!nearViewport || !canvasRef.current) return;
@@ -337,6 +338,7 @@ function PageSurface({
         fontSize: 16, text: ""
       });
       onSelectMark(id);
+      setEditingTextMarkId(id);
       setFocusNewText(true);
       onTextMarkPlaced();
     } else {
@@ -402,7 +404,7 @@ function PageSurface({
             visual = <div className="reader-mark-symbol-visual" style={{ color: mark.color, fontSize: Math.max(14, (Number(mark.size) || .026) * height * 1.1) + "px" }}>{symbolGlyph(mark)}</div>;
           } else if (mark.type === "text") {
             visual = <div className={"reader-mark-text-visual" + (mark.quote ? " quoted" : "")}
-              dir="auto" contentEditable={selected && activeTool === "select" && !mark.locked}
+              dir="auto" contentEditable={selected && editingTextMarkId === mark.id && activeTool === "select" && !mark.locked}
               suppressContentEditableWarning
               data-placeholder="Type here…"
               style={{
@@ -411,7 +413,7 @@ function PageSurface({
                 textDecoration: mark.underline ? "underline" : "none",
                 textAlign: mark.textAlign || "left"
               }}
-              onBlur={event => onUpdateMark(mark.id, { text: event.currentTarget.innerText })}
+              onBlur={event => { onUpdateMark(mark.id, { text: event.currentTarget.innerText }); setEditingTextMarkId(null); }}
             >{mark.text}</div>;
           } else if (mark.type === "image" && mark.src) {
             visual = <img className="reader-mark-image-visual" src={mark.src} alt={mark.alt || "PDF annotation image"}/>;
@@ -569,6 +571,7 @@ export function PDFReader({
   const chooseTool = (tool: MarkTool) => {
     setActiveTool(tool);
     setSelectedMarkId(null);
+    setEditingTextMarkId(null);
     if (isAddingPin) onToggleAddPin();
   };
 
