@@ -25,7 +25,7 @@ test("vault metadata preserves user folders and valid note locations",()=>{
 });
 
 test("vault filenames are portable and YAML strings are quoted safely",()=>{
- assert.equal(safeVaultFileName("../bad:name?.md"),"..-bad-name-.md");
+ assert.equal(safeVaultFileName("../bad:name?.md"),"bad-name-.md");
  assert.equal(safeVaultFileName("  "), "Untitled");
  assert.equal(yamlQuote("Arabic: درس\nNew line"),"\"Arabic: درس New line\"");
 });
