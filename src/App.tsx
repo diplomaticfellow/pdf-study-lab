@@ -31,13 +31,7 @@ const migrateAnnotations=(items:PDFAnnotation[])=>items.map(annotation=>annotati
 const uid=()=>crypto.randomUUID();
 type SavedPointerTarget={uri:string;label:string;previewText?:string;previewImage?:string};
 
-function defaultNoteContent(role:NoteRole):string{
- if(role==="source")return "<h2>Source details</h2><p>Author, title, date, URL, edition or other identifying details.</p><h2>Notes and observations</h2><p></p><h2>My synthesis</h2><p>What did I learn from this source?</p><h2>References</h2><p></p>";
- if(role==="evergreen")return "<h2>Core idea</h2><p>State one clear, self-contained idea.</p><h2>Explanation</h2><p>Explain it in your own words so it makes sense without reopening the source.</p><h2>References</h2><p></p>";
- if(role==="index")return "<p>A curated entry point into this topic. Add headings and link the most useful notes with [[. This is an index, not an automatic dump of every backlink.</p><h2>Topics</h2><p></p>";
- if(role==="rough")return "<p></p>";
- return "";
-}
+function defaultNoteContent(_role:NoteRole):string{return "<p></p>";}
 function normalizeArabic(s:string){return s.normalize("NFKC").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/\u0640/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ک/g,"ك").replace(/ی/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim()}
 function App(){
  const [files,setFiles]=useState<PDFEntry[]>(initialFiles);
@@ -503,7 +497,8 @@ function App(){
   <div className="app-content">
    {uploadMessage&&<div className="upload-status" role="status">{uploadMessage}</div>}
   {mode==="library"&&<section className="library-page">
-   <div className="page-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h1>Library</h1><p>Your books and PDFs, organised in one local library. Uploaded PDFs are saved in this browser.</p></div><button className="primary-action" onClick={()=>setShowImporter(true)}><Plus size={15}/> Add a text</button></div>
+    <div className="page-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h1>Library</h1><p>Your documents and books, in one place.</p></div><div className="library-actions"><label className="primary-action"><Upload size={15}/> Add PDFs<input type="file" accept="application/pdf,.pdf" multiple onChange={event=>void upload(event)} hidden/></label><button className="secondary-action" onClick={()=>setShowImporter(true)}><Plus size={15}/> Add text</button></div></div>
+    <div className="library-filters"><input value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)} placeholder="Search your library…"/></div>
    <div className="library-filters"><input value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)} placeholder="Search books and PDFs…"/><select value={libraryLanguage} onChange={e=>setLibraryLanguage(e.target.value)}><option value="all">All languages</option><option value="ar">Arabic</option><option value="en">English</option></select><select value={librarySource} onChange={e=>setLibrarySource(e.target.value)}><option value="all">All sources</option><option value="personal">Personal imports</option>{Array.from(new Set(allBooks.map(book=>book.source).filter(source=>source!=="personal"))).map(source=><option key={source} value={source}>{source}</option>)}</select><select value={libraryScience} onChange={e=>setLibraryScience(e.target.value)}><option value="all">All sciences</option>{scienceOptions.map(s=><option key={s} value={s}>{s}</option>)}</select><select value={libraryStage} onChange={e=>setLibraryStage(e.target.value)}><option value="all">All stages</option>{stageOptions.map(s=><option key={s} value={s}>{s}</option>)}</select></div><div className="library-grid">{filteredLibraryBooks.map(b=><button className="library-card" key={b.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen/><strong>{b.title}</strong><span>{b.author||"Unknown author"} · {b.passages.length} passages</span><small>{[b.science,b.subScience,b.stage,b.language.toUpperCase(),b.source,b.edition].filter(Boolean).join(" · ")}</small></button>)}{filteredLibraryFiles.map(f=><button className="library-card" key={f.id} onClick={()=>{setSelectedSource(f.id);setMode("study")}}><FileText/><strong>{f.name}</strong><span>{f.path}</span><small>PDF source</small></button>)}</div>
    {!filteredLibraryBooks.length&&!filteredLibraryFiles.length&&<p className="empty">{allBooks.length||files.length?"No books or PDFs match these filters.":"Your library is empty. Upload PDFs or import structured text to get started."}</p>}
   </section>}
