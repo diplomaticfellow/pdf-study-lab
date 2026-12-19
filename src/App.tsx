@@ -46,7 +46,6 @@ function App(){
  const [recentPointers,setRecentPointers]=useState<SavedPointerTarget[]>([]);
  const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
  const [search,setSearch]=useState("");
- const [showGraphStructure,setShowGraphStructure]=useState(false);
  const [libraryQuery,setLibraryQuery]=useState("");
  const [libraryLanguage,setLibraryLanguage]=useState("all");
  const [librarySource,setLibrarySource]=useState("all");
