@@ -46,6 +46,7 @@ function App(){
  const [recentPointers,setRecentPointers]=useState<SavedPointerTarget[]>([]);
  const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
  const [search,setSearch]=useState("");
+ const [showGraphStructure,setShowGraphStructure]=useState(false);
  const [libraryQuery,setLibraryQuery]=useState("");
  const [libraryLanguage,setLibraryLanguage]=useState("all");
  const [librarySource,setLibrarySource]=useState("all");
@@ -204,19 +205,19 @@ function App(){
   ...allBooks.map(book=>({id:notePointer(book.id),label:book.title,detail:"Text book · "+book.author,kind:"book" as const})),
   ...allBooks.flatMap(book=>book.passages.map((passage,index)=>({id:notePointer(book.id,passage.id),label:passage.text.slice(0,90)||("Passage "+(index+1)),detail:book.title+" · passage "+(index+1),kind:"passage" as const})))
  ];
- const graphEdgeDraft:KnowledgeEdge[]=[];
- const edge=(source:string,target:string)=>{if(source&&target&&source!==target)graphEdgeDraft.push({source,target})};
+ const graphStructureEdgeDraft:KnowledgeEdge[]=[];
+ const structureEdge=(source:string,target:string)=>{if(source&&target&&source!==target)graphStructureEdgeDraft.push({source,target})};
  for(const {file,annotation} of allPdfMarks){
   const source=pointerUriForAnnotation(file.id,annotation),page=pdfPagePointer(file.id,annotation.page);
-  edge(page,source);
-  if(annotation.noteId)edge(source,notePointer(annotation.noteId));
-  for(const target of annotation.links??[])edge(source,target);
-  if(annotation.type==="text")for(const target of extractPointerTokens(annotation.text))edge(source,target);
+  structureEdge(page,source);
  }
- for(const note of data.notes){const noteUri=notePointer(note.id);for(const block of parseNoteBlocks(note.id,note.content))edge(noteUri,notePointer(note.id,block.id));}
+ for(const note of data.notes){
+  const noteUri=notePointer(note.id);
+  for(const block of parseNoteBlocks(note.id,note.content))structureEdge(noteUri,notePointer(note.id,block.id));
+ }
  for(const book of allBooks){
   const bookUri=notePointer(book.id);
-  for(const passage of book.passages)edge(bookUri,notePointer(book.id,passage.id));
+  for(const passage of book.passages)structureEdge(bookUri,notePointer(book.id,passage.id));
  }
  const noteReferences=data.notes.flatMap(note=>extractNoteReferences(note.id,note.content));
  const legacyNoteReferences=data.notes.flatMap(note=>[
@@ -228,10 +229,13 @@ function App(){
  const connectionReferences=(data.connections??[]).filter(reference=>Boolean(parsePointer(reference.source)&&parsePointer(reference.target)));
  const annotationReferences=allPdfMarks.flatMap(({file,annotation})=>{
   const source=pointerUriForAnnotation(file.id,annotation);
-  return [...(annotation.links??[]),...(annotation.type==="text"?extractPointerTokens(annotation.text):[])].filter(target=>parsePointer(target)).map(target=>({source,target,createdAt:annotation.updatedAt}));
+  return [
+   ...(annotation.noteId?[notePointer(annotation.noteId)]:[]),
+   ...(annotation.links??[]),
+   ...(annotation.type==="text"?extractPointerTokens(annotation.text):[])
+  ].filter(target=>parsePointer(target)).map(target=>({source,target,createdAt:annotation.updatedAt}));
  });
  const allReferences=uniqueReferences([...noteReferences,...legacyNoteReferences,...connectionReferences,...annotationReferences]);
- allReferences.forEach(reference=>edge(reference.source,reference.target));
  const graphNodeMap=new Map(graphBaseNodes.map(node=>[node.id,node]));
  for(const reference of allReferences){
   for(const uri of [reference.source,reference.target]){
@@ -239,11 +243,13 @@ function App(){
    const pointer=parsePointer(uri);if(!pointer)continue;
    const kind:KnowledgeNode["kind"]=pointer.scheme==="media"?"media":pointer.scheme==="note"?(pointer.blockId?"block":"note"):("rect"in pointer?"crop":"start"in pointer&&"end"in pointer?"mark":"annotationId"in pointer?"mark":"pdf");
    const detail=pointer.scheme==="pdf"?(files.find(file=>file.id===pointer.pdfId)?.name??"PDF source"):pointer.scheme==="note"?(data.notes.find(note=>note.id===pointer.noteId)?.title??allBooks.find(book=>book.id===pointer.noteId)?.title??"Note source"):"Media source";
-   graphNodeMap.set(uri,{id:uri,label:pointerLabel(pointer),detail,kind});
+   const fragment=pointer.scheme==="note"&&pointer.blockId?parseNoteBlocks(pointer.noteId,data.notes.find(note=>note.id===pointer.noteId)?.content??"").find(block=>block.id===pointer.blockId)?.text:undefined;
+   graphNodeMap.set(uri,{id:uri,label:fragment?.slice(0,90)??pointerLabel(pointer),detail,kind});
   }
  }
  const graphNodes=Array.from(graphNodeMap.values()).filter(node=>!search||normalizeArabic(node.label+" "+(node.detail??"")).includes(normalizeArabic(search)));
- const graphEdges=[...new Map(graphEdgeDraft.map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
+ const graphEdges=[...new Map(allReferences.map(reference=>[{source:reference.source,target:reference.target}]).flat().map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
+ const graphStructureEdges=[...new Map(graphStructureEdgeDraft.map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
  const backlinkIndex=buildBacklinkIndex(allReferences);
  const backlinksFor=(uri:string)=>backlinkIndex[uri]??[];
  const createKnowledgeLink=(source:string,target:string)=>{
@@ -379,18 +385,18 @@ function App(){
    </section>
   </section>}
   {mode==="graph"&&<section className="graph-page">
-   <div className="page-heading"><div><p className="eyebrow">YOUR KNOWLEDGE NETWORK</p><h1>Graph view</h1><p>Every source can be a node: PDFs, numbered pins, highlights, text objects, marks, notes and passages. Drag to arrange; open a node to jump to its source.</p></div><span className="graph-count">{graphNodes.length} visible items · {graphEdges.length} relationships</span></div>
+   <div className="page-heading"><div><p className="eyebrow">YOUR KNOWLEDGE NETWORK</p><h1>Graph view</h1><p>By default this shows books, PDFs and notes, joined only where you have created an actual reference. Passages, paragraphs and annotations appear when they are linked. You can expand the document structure separately.</p></div></div>
    <div className="graph-filter"><Search size={15}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Filter by PDF title, annotation, note, passage or tag…"/></div>
    <details className="graph-explainer">
     <summary>How to read this graph</summary>
     <div className="graph-explainer-grid">
      <div><strong>Nodes = actual sources or source fragments</strong><p>A note, a note paragraph, a PDF, a quote selection, a crop, a PDF mark, a book passage, or a media timestamp is its own node.</p></div>
-     <div><strong>Lines = references or containment</strong><p>A line between a note block and a PDF quote means that block refers to that exact quote. A PDF-to-mark line means that mark belongs to that PDF page.</p></div>
-     <div><strong>Clusters = connected ideas</strong><p>Several linked nodes form a cluster. A node with no lines is isolated; it has not been linked to other knowledge yet.</p></div>
-     <div><strong>How to use it</strong><p>Type [[ in a note to connect sources. The graph updates from those same references. Click a node to open it; drag nodes to arrange your map. The graph is not a mind map you have to maintain separately.</p></div>
+     <div><strong>Lines = links you created</strong><p>A line means one source explicitly points to another. Being inside the same book or PDF does not automatically connect two items in the default view.</p></div>
+     <div><strong>Isolated books are normal</strong><p>A book with no line has not been linked to another source. Separate books stay separate until you connect a passage, page, or note between them.</p></div>
+     <div><strong>How to use it</strong><p>In a note, type [[ and choose a source. That creates the relationship. Switch to “Show document structure” only when you want to inspect a book’s passages or a PDF’s annotations.</p></div>
     </div>
    </details>
-   <KnowledgeGraph nodes={graphNodes} edges={graphEdges} onOpen={openKnowledgePointer}/>
+   <KnowledgeGraph nodes={graphNodes} edges={graphEdges} structureEdges={graphStructureEdges} onOpen={openKnowledgePointer}/>
   </section>}
   {mode==="search"&&<section className="search-page"><div className="page-heading"><div><p className="eyebrow">GLOBAL SEARCH</p><h1>Search your knowledge</h1><p>Search notes, tags, book metadata, imported passages and searchable PDF annotation text.</p></div></div><div className="global-search"><Search size={20}/><input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search Arabic or English…"/></div><div className="search-results">{data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")).includes(normalizeArabic(search))).map(n=><button key={n.id} onClick={()=>{setSelectedNote(n.id);setMode("study")}}><NotebookPen size={16}/><span><strong>{n.title}</strong><small>{n.content.slice(0,180)}</small></span></button>)}{allBooks.filter(b=>search&&normalizeArabic([b.title,b.author,b.source,b.edition??"",b.publisher??"",b.year??""].join(" ")).includes(normalizeArabic(search))).map(b=><button key={"book:"+b.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen size={16}/><span><strong>{b.title}</strong><small>{[b.author,b.edition,b.publisher,b.year].filter(Boolean).join(" · ")}</small></span></button>)}{allBooks.flatMap(b=>b.passages.filter(p=>search&&normalizeArabic(p.text).includes(normalizeArabic(search))).map(p=><button key={p.id} onClick={()=>{setSelectedSource(b.id);setMode("study")}}><BookOpen size={16}/><span><strong>{b.title}</strong><small>{p.text.slice(0,180)}</small></span></button>))}{pdfAnnotationResults.map(({file,annotation})=><button key={file.id+annotation.id} onClick={()=>{setSelectedSource(file.id);setMode("study")}}><FileText size={16}/><span><strong>{file.name} · page {annotation.page}</strong><small>{("text" in annotation?annotation.text:annotation.type)} · PDF annotation</small></span></button>)}</div></section>}
   {showImporter&&<div className="modal-backdrop" onClick={()=>setShowImporter(false)}><div className="import-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><h2>Import a text</h2><button onClick={()=>setShowImporter(false)}><X size={18}/></button></div><p>Import a .txt/.md/.html/.json/.epub book, paste text, or extract text from a scanned page. Each paragraph becomes a navigable passage.</p><ImageOcrImport onExtracted={setImportText}/><label className="import-file-label">IMPORT FILE<input type="file" accept=".txt,.md,.json,.html,.htm,.epub,text/plain,application/json,text/html,application/epub+zip" onChange={e=>{const file=e.target.files?.[0];if(file)void loadTextFile(file)}}/></label><input value={importTitle} onChange={e=>setImportTitle(e.target.value)} placeholder="Book title"/><input value={importAuthor} onChange={e=>setImportAuthor(e.target.value)} placeholder="Author (optional)"/><div className="import-metadata-grid"><select value={importLanguage} onChange={e=>setImportLanguage(e.target.value as "auto"|"ar"|"en")}><option value="auto">Detect language</option><option value="ar">Arabic</option><option value="en">English</option></select><input value={importSource} onChange={e=>setImportSource(e.target.value)} placeholder="Source / provenance (optional)"/><input value={importEdition} onChange={e=>setImportEdition(e.target.value)} placeholder="Edition"/><input value={importPublisher} onChange={e=>setImportPublisher(e.target.value)} placeholder="Publisher"/><input value={importYear} onChange={e=>setImportYear(e.target.value)} placeholder="Publication year"/><input value={importVolume} onChange={e=>setImportVolume(e.target.value)} placeholder="Volume (optional)"/><input value={importScience} onChange={e=>setImportScience(e.target.value)} placeholder="Science (e.g. Aqidah)"/><input value={importSubScience} onChange={e=>setImportSubScience(e.target.value)} placeholder="Sub-science (optional)"/><input value={importStage} onChange={e=>setImportStage(e.target.value)} placeholder="Study stage (optional)"/><input className="metadata-wide" value={importSourceUrl} onChange={e=>setImportSourceUrl(e.target.value)} placeholder="Source URL (optional)"/></div><textarea value={importText} onChange={e=>setImportText(e.target.value)} placeholder="Paste Arabic or English text here…"/><button className="primary-action" onClick={importBook} disabled={!importTitle.trim()||!importText.trim()}>Import into library</button></div></div>}
