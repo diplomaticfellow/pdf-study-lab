@@ -28,6 +28,7 @@ model: Qwen2_5_VLForConditionalGeneration | None = None
 processor: Any | None = None
 device_name = "unloaded"
 load_error: str | None = None
+model_loading = False
 inference_lock = asyncio.Lock()
 
 
@@ -41,9 +42,11 @@ def choose_dtype() -> torch.dtype:
 
 
 def load_model() -> None:
-    global model, processor, device_name, load_error
+    global model, processor, device_name, load_error, model_loading
     if model is not None:
         return
+    model_loading = True
+    load_error = None
     log.info("Loading local HTR model: %s", MODEL_ID)
     try:
         dtype = choose_dtype()
@@ -59,21 +62,25 @@ def load_model() -> None:
         model.eval()
         device_name = "cuda" if torch.cuda.is_available() else "cpu"
         load_error = None
+        model_loading = False
         log.info("HTR model loaded on %s with dtype %s", device_name, dtype)
     except Exception as exc:
         processor = None
         model = None
         load_error = str(exc)
+        model_loading = False
         log.exception("Could not load HTR model")
         raise
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Model initialization is intentionally local and happens before the UI
-    # reports the service as ready.
-    await asyncio.to_thread(load_model)
+    # Start the HTTP server immediately so /health can report model-download
+    # and model-loading progress instead of looking offline for several minutes.
+    loader = asyncio.create_task(asyncio.to_thread(load_model))
     yield
+    if not loader.done():
+        loader.cancel()
 
 
 app = FastAPI(
@@ -186,9 +193,11 @@ def run_ocr(image: Image.Image, script: str) -> str:
 
 @app.get("/health")
 async def health() -> dict[str, Any]:
+    status = "ready" if model is not None else "error" if load_error else "loading"
     return {
         "ok": model is not None,
         "ready": model is not None,
+        "status": status,
         "model": MODEL_ID,
         "device": device_name,
         "error": load_error,
@@ -203,6 +212,11 @@ async def ocr(
 ) -> dict[str, Any]:
     if script not in {"auto", "arabic", "english"}:
         raise HTTPException(status_code=422, detail="script must be auto, arabic, or english.")
+    if model is None or processor is None:
+        detail = "The local handwriting model is still loading. Check /health and retry when status is ready."
+        if load_error:
+            detail = "The local handwriting model failed to load: " + load_error
+        raise HTTPException(status_code=503, detail=detail)
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="The uploaded image is empty.")
