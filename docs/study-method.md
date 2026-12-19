@@ -16,7 +16,7 @@ Open **Index & key** and add a key for each explanation, teacher, or other sourc
 
 Every new mark records its source key and colour. Text notes display the source code beside the note; highlights, underlines, brackets, and revision marks use the selected source colour. The annotation list also displays the source code. This lets one PDF accumulate several explanations without confusing who said what.
 
-Use codes that remain unambiguous years later. Each book can also use a marking legend. The same glyph does not have one universal meaning: in the Book study & revision profile, □ means very important; in the Memorisation-focused profile, □ means memorise the exact wording. Every new symbol stores a snapshot of its profile and meaning, so changing the active legend does not silently reinterpret marks already on the page.
+Use one fixed marking legend across all books. A square always means **very important—read the complete numbered item**. Memorisation has its own separate **M** mark, so those two actions can never be confused. Older saved annotations remain visually intact; newly created marks always use this combined scheme.
 
 Use codes that remain unambiguous years later. For example:
 
@@ -30,16 +30,19 @@ Those are illustrative entries only; add the sources you actually studied.
 
 ## 3. Use marks consistently
 
-| Mark | Meaning in this workspace | How to use it |
+| Mark | Meaning | How to use it |
 | --- | --- | --- |
-| ✓ Tick | Highest priority; must-read; summary of the summary | Place beside the point you never want to skip in a rapid revision. A tick automatically bookmarks its page. |
-| □ Square | Very important | Place beside an item or point that deserves attention in a deeper revision. |
-| ➜ Arrow | Read/revise the whole passage | Place beside a paragraph or passage you want to return to in full. |
-| ★ / ★★ / ★★★ | Graded importance | Choose one, two, or three stars for increasing importance. |
-| Underline | This sentence or passage matters | Drag across the relevant line. |
-| Brackets | This bounded portion matters | Drag a bracket around the relevant passage/range. |
+| ✓ Tick | Highest priority: must-read, fastest revision | The benefit or summary you never skip. A tick automatically bookmarks its page. |
+| □ Square | Very important | Put beside a numbered item; read the whole item. It may be skipped in a tick-only pass. |
+| ➜ Arrow | Read the whole paragraph or passage | Add 1, 2, or 3 stars when its importance should be raised. |
+| ⇢ Optional arrow | Read if useful; lower priority | Use when a passage is optional rather than a must-read. |
+| ★ through ★★★★★★★ | Graded importance, 1–7 stars | Importance rises with each star; reserve seven stars for an exceptional benefit. |
+| M | Memorise the exact wording | Use for an āyah, ḥadīth, poetry, or an exact quotation. |
+| Underline / line above | This particular span is important | Drag across the selected words or sentence; combine it with another mark to raise priority. |
+| Brackets | Only the bounded portion matters | Bracket the words or section, not the whole paragraph. |
+| Folded corner | Quick-revision page | Bookmark any page manually; tick pages are bookmarked automatically. |
+| Written labels | Explicit priority instruction | Place MR, CR, IMP, “must read”, or similar beside the relevant text in a page text object. |
 | Highlight | Visual emphasis | Use when a coloured area is more useful than an underline. |
-| Text object | A personal note, clarification, translation, reference, or quotation | Place it on the page and format it as needed. |
 
 The mark itself is a navigation and revision instruction. Do not mark everything as the highest priority. The distinction between ticks, squares, arrows, stars, and ordinary underlining is what makes layered revision useful.
 
@@ -47,10 +50,10 @@ The mark itself is a navigation and revision instruction. Do not mark everything
 
 Choose **Text** and drag a small area where the note should sit. A saved text object is transparent by default and has no permanent border. Select it to reveal its formatting controls:
 
-- Move it by dragging; resize it from any of its eight handles. In Select mode, revision symbols, highlights, underlines, and brackets can also be repositioned by dragging.
+- Move it by dragging; resize it from any of its eight handles. In Select mode, revision symbols, numbered pins, highlights, underlines, brackets, text objects, and images can be repositioned by dragging.
 - Change font family, font size, text colour, bold, italic, underline, alignment, and optional background.
 - Reduce the font down to 6 px for a compact margin note, or enlarge it for a longer note.
-- Add a reference number so the note can correspond to a numbered mark or passage.
+- Add a reference number so the note can correspond to a numbered mark or passage. Insert an internal link to another pin, annotation, note, book, passage, or PDF using the Link to… control. Linked text is clickable and jumps to the source.
 - Attribute the note to the active source key; its key code appears alongside it.
 
 Use a numbered note to record a researched clarification, a quoted fatwā, a translation, a hadith grading, or a comparison of scholarly statements. Keep enough source information in the note to find the original reference again. A short note may fit beside the passage; longer research can be placed in a wider free-form text object or linked to an optional rich note.
@@ -88,7 +91,15 @@ The page chips jump directly to those pages. Use the mark hierarchy within each 
 
 Choose **Pin** in the PDF toolbar, then click the page where the thought belongs. Study Lab assigns the next number for that PDF and creates a matching notebook entry. Clicking the numbered circle opens its notebook in the right-hand pane; the note remains available in the Vault. Pin numbering is persisted per PDF and does not restart when a pin is deleted.
 
-## 9. Keyboard shortcuts
+## 9. Connect knowledge across sources
+
+Use internal links to connect any note to a numbered pin, PDF mark, text object, another PDF, a book, or an individual passage. You can add links from a selected PDF text object's toolbar, from any item in the PDF annotation list, or from the rich notebook editor. The links are stored as source-to-source relationships; the graph displays the connected objects themselves, not merely the notes.
+
+The graph includes PDF source nodes, annotation/pin nodes, notes, books, and individual passages. Source-to-page and book-to-passage edges show containment; your manually created edges show conceptual relationships. Click a graph node to open its source. Drag nodes to arrange the graph.
+
+Images can be inserted into a PDF page from the PDF annotation toolbar or into a notebook from its editor toolbar. PDF images are stored as image annotations and can be moved and resized with Select. Notebook images are stored inside the note and can be dragged and resized.
+
+## 10. Keyboard shortcuts
 
 
 
@@ -107,7 +118,7 @@ When the PDF reader is active and focus is not inside a text field or editor:
 
 Shortcuts are intentionally disabled while typing in an input, textarea, select, or contenteditable editor so they do not hijack normal writing commands.
 
-## 10. Preserve the book and the work
+## 11. Preserve the book and the work
 
 - Annotation overlays and per-book study metadata are stored locally in the browser profile.
 - Workspace ZIP backups include PDF annotations, source keys, index entries, bookmarks, and locally uploaded PDF files.
