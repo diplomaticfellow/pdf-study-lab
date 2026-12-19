@@ -97,7 +97,8 @@ export function pointerUriForAnnotation(pdfId:string,annotation:PDFAnnotation):s
   },annotation.id);
  }
  if(annotation.type==="pin"||annotation.type==="symbol"){
-  return pdfRectPointer(pdfId,annotation.page,{...base,x:annotation.x*100,y:annotation.y*100},annotation.id);
+  const x=annotation.x*100,y=annotation.y*100;
+  return pdfRectPointer(pdfId,annotation.page,{x:clamp(x-1,0,98),y:clamp(y-1,0,98),width:2,height:2},annotation.id);
  }
  return pdfPagePointer(pdfId,1);
 }
