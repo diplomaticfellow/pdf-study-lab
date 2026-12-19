@@ -2,8 +2,9 @@ import React, { useEffect } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
+import Underline from "@tiptap/extension-underline";
 import {
-  Bold, Italic, Strikethrough, Heading1, Heading2, Heading3, Pilcrow,
+  Bold, Italic, Underline as UnderlineIcon, Strikethrough, Heading1, Heading2, Heading3, Pilcrow,
   Quote, List, ListOrdered, Highlighter, Undo2, Redo2
 } from "lucide-react";
 
@@ -47,7 +48,8 @@ export function RichTextEditor({ value, editable, onChange, placeholder, classNa
       StarterKit.configure({
         heading: { levels: [1, 2, 3] }
       }),
-      Highlight.configure({ multicolor: false })
+      Highlight.configure({ multicolor: false }),
+      Underline
     ],
     content: normalizeRichText(value),
     editable,
@@ -85,6 +87,7 @@ export function RichTextEditor({ value, editable, onChange, placeholder, classNa
         <span className="rich-editor-divider"/>
         <ToolbarButton editor={editor} title="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={15}/></ToolbarButton>
         <ToolbarButton editor={editor} title="Italic" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={15}/></ToolbarButton>
+        <ToolbarButton editor={editor} title="Underline" active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><UnderlineIcon size={15}/></ToolbarButton>
         <ToolbarButton editor={editor} title="Strikethrough" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={15}/></ToolbarButton>
         <ToolbarButton editor={editor} title="Highlight" active={editor.isActive("highlight")} onClick={() => editor.chain().focus().toggleHighlight().run()}><Highlighter size={15}/></ToolbarButton>
         <ToolbarButton editor={editor} title="Quote" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={15}/></ToolbarButton>
