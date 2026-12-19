@@ -44,7 +44,7 @@ export function normalizeVaultData<D extends {notes:VaultNoteLike[];folders?:Vau
 }
 
 export function safeVaultFileName(value:string):string{
- const clean=value.normalize("NFKC").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/\s+/g," ").replace(/[. ]+$/g,"").trim();
+ const clean=value.normalize("NFKC").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/\s+/g," ").replace(/^[. ]+/g,"").replace(/[. ]+$/g,"").trim();
  return (clean||"Untitled").slice(0,120);
 }
 
@@ -54,9 +54,9 @@ function inlineMarkdown(node:Node,resolvePointer?:(uri:string,label:string)=>str
  const element=node as HTMLElement,tag=element.tagName.toLowerCase();
  const pointerUri=element.getAttribute("data-pointer-uri");
  if(pointerUri&&element.hasAttribute("data-pointer-link")){
-  const label=(element.getAttribute("label")||element.textContent||"Source").trim();
+  const label=(element.getAttribute("label")||element.querySelector(".pointer-embed-heading")?.textContent||element.textContent||"Source").trim();
   const destination=resolvePointer?.(pointerUri,label)??pointerUri;
-  return element.getAttribute("data-embed")==="true"?"![[ "+destination+" ]]".replace(/\[\[ /,"[[").replace(/ \]\]/,"]]"):"[["+destination+"|"+label+"]]"; 
+  return element.getAttribute("data-embed")==="true"?"![["+destination+"]]":"[["+destination+"|"+label+"]]"; 
  }
  if(tag==="br")return "  \n";
  const inner=Array.from(element.childNodes).map(child=>inlineMarkdown(child,resolvePointer)).join("");
