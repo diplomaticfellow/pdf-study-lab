@@ -7,6 +7,7 @@ import { rasterizePdfForLibrary } from "./utils/pdfRasterizer";
 import { loadLocalPDFs, loadWorkspace, saveLocalPDF } from "./utils/workspaceStorage";
 import { nextPinNumber, normalizeSearchText, searchPinNotes, type StudyPin } from "./utils/pinNotes";
 import { migratePDFMarks, searchPDFMarks, type PDFMark } from "./utils/pdfMarks";
+import { chooseNativeLibraryFolder, getNativeLibraryRoot, isNativeDesktop, listNativeDocuments, loadNativeStudyData, readNativeDocumentPdf, saveNativeDocument, saveNativeStudyData, setNativeLibraryRoot } from "./utils/nativeLibrary";
 
 interface PDFEntry {
   id: string;
@@ -111,12 +112,53 @@ function readPins(path: string, legacyNotes: ReadonlyMap<string, LegacyNote>): S
   }
 }
 
+async function hydrateNativeLibrary(): Promise<{
+  files: PDFEntry[];
+  urls: Record<string, string>;
+  pins: Record<string, StudyPin[]>;
+  marks: Record<string, PDFMark[]>;
+}> {
+  let documents = await listNativeDocuments();
+  for (const sample of initialFiles) {
+    if (documents.some(document => document.name.toLocaleLowerCase() === sample.name.toLocaleLowerCase())) continue;
+    const encodedPath = sample.path.split("/").map(encodeURIComponent).join("/");
+    const response = await fetch("/pdfs/" + encodedPath);
+    if (!response.ok) throw new Error("Could not load the bundled sample PDF (HTTP " + response.status + ").");
+    const original = await response.blob();
+    const source = new File([original], sample.name, { type: "application/pdf" });
+    const reading = await rasterizePdfForLibrary(source);
+    await saveNativeDocument(sample.name, original, reading);
+  }
+  documents = await listNativeDocuments();
+  const files: PDFEntry[] = [];
+  const urls: Record<string, string> = {};
+  const pins: Record<string, StudyPin[]> = {};
+  const marks: Record<string, PDFMark[]> = {};
+  for (const document of documents) {
+    const id = "native:" + document.id;
+    const reading = await readNativeDocumentPdf(document.id, "reading");
+    files.push({ id, path: id, name: document.name });
+    urls[id] = URL.createObjectURL(reading);
+    const study = await loadNativeStudyData(document.id);
+    const restoredPins = Array.isArray(study.pins) ? study.pins.filter((pin): pin is StudyPin => Boolean(pin && typeof pin === "object" && (pin as StudyPin).type === "pin")) : [];
+    const restoredMarks = migratePDFMarks(study.marks);
+    pins[id] = restoredPins;
+    marks[id] = restoredMarks;
+    const next = Math.max(Number(study.nextPinNumber) || 1, nextPinNumber(restoredPins));
+    localStorage.setItem(pinCounterKey(id), String(next));
+  }
+  return { files, urls, pins, marks };
+}
+
 function App() {
   const [files, setFiles] = useState<PDFEntry[]>(initialFiles);
   const [pinsByFile, setPinsByFile] = useState<Record<string, StudyPin[]>>({});
   const [marksByFile, setMarksByFile] = useState<Record<string, PDFMark[]>>({});
   const [localUrls, setLocalUrls] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
+  const [libraryRoot, setLibraryRoot] = useState<string | null>(null);
+  const [librarySetupError, setLibrarySetupError] = useState("");
+  const [choosingLibrary, setChoosingLibrary] = useState(false);
   const [selectedSource, setSelectedSource] = useState("");
   const [mode, setMode] = useState<"library" | "study">("library");
   const [pageNumber, setPageNumber] = useState(1);
