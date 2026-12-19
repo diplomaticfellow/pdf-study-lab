@@ -145,7 +145,7 @@ function App(){
      setUploadMessage("Rasterizing "+file.name+" · page "+page+" of "+total+" · document "+(index+1)+" of "+picked.length);
     });
     const id="local:"+uid();
-    await saveLocalPDF({id:id.slice(6),name:file.name,blob:rasterized,addedAt:Date.now()});
+    await saveLocalPDF({id:id.slice(6),name:file.name,blob:rasterized,originalBlob:file,addedAt:Date.now()});
     additions.push({id,path:id,name:file.name,kind:"pdf"});
     urls[id]=URL.createObjectURL(rasterized);
    }
@@ -384,7 +384,8 @@ function App(){
    const bookPaths=new Map<string,string>();
    for(const book of allBooks)bookPaths.set(book.id,allocateMarkdownPath(folderPathFor(DEFAULT_FOLDER_BY_ROLE.source),book.title));
    const usedAttachmentPaths=new Set<string>();
-   const vaultPdfPaths:Record<string,string>={};
+   const vaultPdfPaths:Record<string,string>={},vaultOriginalPdfPaths:Record<string,string>={};
+    const localPDFById=new Map(localPDFs.map(pdf=>[pdf.id,pdf]));
    for(const file of files){
     setUploadMessage("Building vault · adding "+file.name);
     const base=safeVaultFileName(file.name);let filename=base,index=2,path="Attachments/"+filename;
@@ -442,7 +443,7 @@ function App(){
    zip.file("README.md","# Study Lab · Obsidian-compatible vault\n\nThis archive contains ordinary Markdown notes, wikilinks, tag notes, index notes, source-book notes and PDF attachments. Open the extracted folder as a vault in Obsidian or another Markdown editor.\n\nThe six default folders separate rough notes, source material, tags, indexes, templates and main evergreen notes. Tags are notes linked from other notes; indexes are curated notes that you write and maintain.\n\nPDF files are in the Attachments folder. The app-specific .study-lab/workspace.json preserves Study Lab relationships, PDF annotation geometry, metadata and local-PDF restore information. Restore this ZIP in Study Lab to recover those annotations.\n\nThis is a portable snapshot, not live two-way sync with the browser database. Export again after making changes in Study Lab.\n");
    zip.file(".obsidian/app.json",JSON.stringify({newFileLocation:"folder",newFileFolderPath:folderPathFor(DEFAULT_FOLDER_BY_ROLE.evergreen),attachmentFolderPath:"Attachments",newLinkFormat:"absolute",useMarkdownLinks:false,alwaysUpdateLinks:true},null,2));
    zip.file(".obsidian/templates.json",JSON.stringify({folder:folderPathFor(DEFAULT_FOLDER_BY_ROLE.template)},null,2));
-   const backup={schemaVersion:5,...data,pdfAnnotations,pdfStudyMetadata,graphPositions,knowledgeGraphPositions,localPDFs:localPDFs.map(pdf=>({id:pdf.id,name:pdf.name,addedAt:pdf.addedAt,archivePath:vaultPdfPaths["local:"+pdf.id]})),vaultPdfPaths};
+   const backup={schemaVersion:5,...data,pdfAnnotations,pdfStudyMetadata,graphPositions,knowledgeGraphPositions,localPDFs:localPDFs.map(pdf=>({id:pdf.id,name:pdf.name,addedAt:pdf.addedAt,archivePath:vaultPdfPaths["local:"+pdf.id],originalArchivePath:vaultOriginalPdfPaths["local:"+pdf.id]})),vaultPdfPaths,vaultOriginalPdfPaths};
    zip.file(".study-lab/workspace.json",JSON.stringify(backup,null,2));
    const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:5}});
    const url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download="study-lab-obsidian-vault.zip";anchor.click();URL.revokeObjectURL(url);
@@ -451,7 +452,7 @@ function App(){
  };
  const restoreWorkspace=async(file:File)=>{
   try{
-   let parsed:Partial<AppData>&{pdfAnnotations?:Record<string,PDFAnnotation[]>;pdfStudyMetadata?:Record<string,PDFStudyMetadata>;graphPositions?:Record<string,{x:number;y:number}>;knowledgeGraphPositions?:Record<string,{x:number;y:number}>;localPDFs?:{id:string;name:string;addedAt?:number;archivePath?:string}[];vaultPdfPaths?:Record<string,string>;folders?:VaultFolder[]};
+   let parsed:Partial<AppData>&{pdfAnnotations?:Record<string,PDFAnnotation[]>;pdfStudyMetadata?:Record<string,PDFStudyMetadata>;graphPositions?:Record<string,{x:number;y:number}>;knowledgeGraphPositions?:Record<string,{x:number;y:number}>;localPDFs?:{id:string;name:string;addedAt?:number;archivePath?:string;originalArchivePath?:string}[];vaultPdfPaths?:Record<string,string>;vaultOriginalPdfPaths?:Record<string,string>;folders?:VaultFolder[]};
    let archive:JSZip|null=null;
    if(file.name.toLowerCase().endsWith(".zip")||file.type==="application/zip"){
     archive=await JSZip.loadAsync(file);
@@ -473,7 +474,7 @@ function App(){
    }
    if(archive&&parsed.localPDFs?.length){
     const additions:PDFEntry[]=[];const urls:Record<string,string>={};
-    for(const meta of parsed.localPDFs){const entry=archive.file(meta.archivePath??"pdfs/"+meta.id+".pdf");if(!entry)continue;const blob=await entry.async("blob");await saveLocalPDF({id:meta.id,name:meta.name,blob,addedAt:meta.addedAt??Date.now()});const id="local:"+meta.id;additions.push({id,path:id,name:meta.name,kind:"pdf"});urls[id]=URL.createObjectURL(blob)}
+    for(const meta of parsed.localPDFs){const entry=archive.file(meta.archivePath??"pdfs/"+meta.id+".pdf");if(!entry)continue;const blob=await entry.async("blob");const originalEntry=meta.originalArchivePath?archive.file(meta.originalArchivePath):null;const originalBlob=originalEntry?await originalEntry.async("blob"):undefined;await saveLocalPDF({id:meta.id,name:meta.name,blob,originalBlob,addedAt:meta.addedAt??Date.now()});const id="local:"+meta.id;additions.push({id,path:id,name:meta.name,kind:"pdf"});urls[id]=URL.createObjectURL(blob)}
     setFiles(current=>[...current.filter(file=>!additions.some(item=>item.id===file.id)),...additions]);setLocalUrls(current=>({...current,...urls}));
    }
    setGraphPositions(parsed.graphPositions??{});if(parsed.knowledgeGraphPositions)localStorage.setItem("pdf-study-lab:knowledge-graph-positions:v1",JSON.stringify(parsed.knowledgeGraphPositions));setSelectedNote("");setSelectedSource("");setMode("library");
