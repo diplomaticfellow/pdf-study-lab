@@ -258,8 +258,16 @@ function App(){
  };
  const embedPointer=(uri:string,label:string,previewText?:string,previewImage?:string)=>{
   addRecentPointer(uri,label,previewText,previewImage);
+  if(!activeNote){
+   const now=Date.now(),id=uid();
+   const note:StudyNote={id,title:"Notes for "+label,content:"",createdAt:now,updatedAt:now,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[]};
+   setData(current=>({...current,notes:[note,...current.notes]}));
+   setSelectedNote(id);
+  }
   setPendingNoteEmbed({id:uid(),uri,label,previewText,previewImage});
   setSplit(true);
+  setShowVault(false);
+  setMode("study");
  };
  const openKnowledgePointer=(uri:string)=>{
   const pointer=parsePointer(uri);
