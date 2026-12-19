@@ -38,7 +38,7 @@ export function normalizeVaultData<D extends {notes:VaultNoteLike[];folders?:Vau
   const role=note.role??(note.pinNumber?"rough":"evergreen");
   const preferred=DEFAULT_FOLDER_BY_ROLE[role];
   const folderId=note.folderId&&validFolderIds.has(note.folderId)?note.folderId:preferred;
-  return {...note,role,folderId,tagIds:Array.isArray(note.tagIds)?note.tagIds:[]} as T;
+  return {...note,role,folderId,tagIds:Array.isArray(note.tagIds)?note.tagIds:[]};
  });
  return {...data,folders,notes} as D&{folders:VaultFolder[]};
 }
