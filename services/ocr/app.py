@@ -20,6 +20,7 @@ MODEL_ID = os.getenv(
     "OCR_MODEL_ID",
     "sherif1313/Arabic-English-handwritten-OCR-v3",
 )
+MODEL_REVISION = os.getenv("OCR_MODEL_REVISION", "a404b5b")
 MAX_UPLOAD_BYTES = int(os.getenv("OCR_MAX_UPLOAD_MB", "20")) * 1024 * 1024
 MAX_IMAGE_SIDE = int(os.getenv("OCR_MAX_IMAGE_SIDE", "2200"))
 
@@ -46,10 +47,11 @@ def load_model() -> None:
     log.info("Loading local HTR model: %s", MODEL_ID)
     try:
         dtype = choose_dtype()
-        processor = AutoProcessor.from_pretrained(MODEL_ID, trust_remote_code=True)
+        processor = AutoProcessor.from_pretrained(MODEL_ID, revision=MODEL_REVISION, trust_remote_code=True)
         model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
             MODEL_ID,
             torch_dtype=dtype,
+            revision=MODEL_REVISION,
             device_map="auto",
             low_cpu_mem_usage=True,
             trust_remote_code=True,
