@@ -28,7 +28,7 @@ export const DEFAULT_FOLDER_BY_ROLE:Record<NoteRole,string>={
 type VaultNoteLike={id:string;title:string;content:string;createdAt:number;updatedAt:number;role?:NoteRole;folderId?:string;tagIds?:string[];pinNumber?:number};
 type VaultDataLike<T extends VaultNoteLike>={notes:T[];folders?:VaultFolder[]};
 
-export function normalizeVaultData<T extends VaultNoteLike>(data:VaultDataLike<T>):VaultDataLike<T>&{folders:VaultFolder[]}{
+export function normalizeVaultData<D extends {notes:VaultNoteLike[];folders?:VaultFolder[]}>(data:D):D&{folders:VaultFolder[]}{
  const folders=[...(data.folders??[])];
  for(const standard of DEFAULT_VAULT_FOLDERS){
   if(!folders.some(folder=>folder.id===standard.id))folders.push({...standard});
@@ -40,7 +40,7 @@ export function normalizeVaultData<T extends VaultNoteLike>(data:VaultDataLike<T
   const folderId=note.folderId&&validFolderIds.has(note.folderId)?note.folderId:preferred;
   return {...note,role,folderId,tagIds:Array.isArray(note.tagIds)?note.tagIds:[]} as T;
  });
- return {...data,folders,notes};
+ return {...data,folders,notes} as D&{folders:VaultFolder[]};
 }
 
 export function safeVaultFileName(value:string):string{
