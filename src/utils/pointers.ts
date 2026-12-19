@@ -131,3 +131,36 @@ export function uniqueReferences(references:PointerReference[]):PointerReference
  for(const reference of references){if(!reference.source||!reference.target||reference.source===reference.target)continue;map.set(reference.source+"\u0000"+reference.target,reference)}
  return Array.from(map.values());
 }
+
+export function extractPointerTokens(value:string):string[]{
+ const found=new Set<string>();
+ const pattern=/!??\[\[((?:note|pdf|media):\/\/[^\]]+)\]\]/g;
+ let match:RegExpExecArray|null;
+ while((match=pattern.exec(value))){if(parsePointer(match[1]!))found.add(match[1]!);}
+ return Array.from(found);
+}
+export function extractNoteReferences(noteId:string,html:string):PointerReference[]{
+ if(typeof DOMParser==="undefined")return[];
+ const doc=new DOMParser().parseFromString(html||"","text/html");
+ const blocks=Array.from(doc.body.querySelectorAll("p,h1,h2,h3,h4,blockquote,li"));
+ const refs:PointerReference[]=[];
+ blocks.forEach((block,index)=>{
+  const blockId=block.getAttribute("data-block-id")||"legacy-"+(index+1);
+  const source=notePointer(noteId,blockId);
+  const uris=new Set<string>();
+  block.querySelectorAll("[data-pointer-uri],a[href^='note://'],a[href^='pdf://'],a[href^='media://']").forEach(element=>{
+   const uri=element.getAttribute("data-pointer-uri")||element.getAttribute("href");
+   if(uri&&parsePointer(uri))uris.add(uri);
+  });
+  block.textContent?.matchAll(/!??\[\[((?:note|pdf|media):\/\/[^\]]+)\]\]/g);
+  const text=block.textContent??"";
+  for(const uri of extractPointerTokens(text))uris.add(uri);
+  for(const uri of uris)refs.push({source,target:uri,createdAt:Date.now()});
+ });
+ // Also collect links outside block nodes (e.g. a document-level embed).
+ doc.body.querySelectorAll("[data-pointer-uri],a[href^='note://'],a[href^='pdf://'],a[href^='media://']").forEach(element=>{
+  const uri=element.getAttribute("data-pointer-uri")||element.getAttribute("href");
+  if(uri&&parsePointer(uri)&&!refs.some(reference=>reference.target===uri))refs.push({source:notePointer(noteId),target:uri,createdAt:Date.now()});
+ });
+ return uniqueReferences(refs);
+}
