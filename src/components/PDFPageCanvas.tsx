@@ -1,25 +1,28 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Trash2, X } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
-import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation, PDFImageAnnotation } from "./pdfTypes";
+import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation, PDFImageAnnotation, PDFCropAnnotation } from "./pdfTypes";
+import { pdfSelectionPointer } from "../utils/pointers";
 import { formatTimestamp } from "./pdfTypes";
 
 export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | "pin" | PDFRevisionSymbol;
 interface PDFPageCanvasProps {
- pdfDoc:PDFDocumentProxy; pageNumber:number; containerWidth:number; zoom:number; defaultAspectRatio:number;
+ pdfDoc:PDFDocumentProxy; pdfId:string; pageNumber:number; containerWidth:number; zoom:number; defaultAspectRatio:number;
  activeTool:PDFToolMode; activeColor:string; activeStars:1|2|3|4|5|6|7; activeArrowStars:0|1|2|3; annotations:PDFAnnotation[];
  currentLessonNumber:number; currentLessonTitle:string; liveSeconds:number; playerReady:boolean; bookmarked:boolean;
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
  onUpdateText:(id:string,updates:Partial<Pick<PDFTextAnnotation,"text"|"x"|"y"|"w"|"h"|"fontSize"|"fontFamily"|"bold"|"italic"|"underline"|"textColor"|"backgroundColor"|"backgroundOpacity"|"textAlign"|"padding">>)=>void;
  onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
  onDeleteAnnotation:(id:string)=>void; onOpenPin:(noteId:string)=>void; onJumpToLectureTimestamp:(lessonNumber:number|undefined,seconds:number)=>void;
- linkTargets?:{id:string;label:string}[];onCreateLink?:(fromId:string,toId:string)=>void;onOpenReference?:(targetId:string)=>void;
+ onRegisterPointer?:(uri:string,label:string,previewText?:string)=>void;onEmbedPointer?:(uri:string,label:string,previewText?:string)=>void;
  registerPageElement:(pageNumber:number,el:HTMLDivElement|null)=>void;
 }
 type Point={x:number;y:number};
 type Rect=Point&{w:number;h:number};
 type ResizeEdge="n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw";
 type ResizeStart={id:string;clientX:number;clientY:number;rect:Rect;edge:ResizeEdge};
+type PageTextSpan={id:number;text:string;start:number;end:number;left:number;top:number;width:number;height:number;fontSize:number;angle:number;dir:"ltr"|"rtl"};
+type PageTextSelection={start:number;end:number;text:string;rect:Rect};
 function clamp(value:number,min:number,max:number){return Math.max(min,Math.min(max,value))}
 function alphaColor(color:string,opacity:number){
  const clean=color.replace("#","");
@@ -30,7 +33,7 @@ function alphaColor(color:string,opacity:number){
 const FONT_STACKS={auto:"inherit",sans:"Arial, sans-serif",serif:"Georgia, serif",arabic:'Amiri, "Noto Naskh Arabic", serif'} as const;
 
 export function PDFPageCanvas(props:PDFPageCanvasProps){
- const {pdfDoc,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,activeArrowStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,onOpenReference,onCreateLink,linkTargets=[],registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
+ const {pdfDoc,pdfId,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,activeArrowStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,onRegisterPointer,onEmbedPointer,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
  const wrapperRef=useRef<HTMLDivElement|null>(null),canvasRef=useRef<HTMLCanvasElement|null>(null),overlayRef=useRef<HTMLDivElement|null>(null);
  const [isNearViewport,setIsNearViewport]=useState(pageNumber<=3);
  const [baseSize,setBaseSize]=useState<{width:number;height:number}|null>(null);
@@ -38,7 +41,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const [draftTextBox,setDraftTextBox]=useState<Rect|null>(null),[draftText,setDraftText]=useState(""),[draftReference,setDraftReference]=useState("");
  const [linkLectureTime,setLinkLectureTime]=useState(false);
  const [selectedTextId,setSelectedTextId]=useState<string|null>(null),[editingTextId,setEditingTextId]=useState<string|null>(null),[editText,setEditText]=useState("");
- const [selectedSymbolId,setSelectedSymbolId]=useState<string|null>(null),[selectedImageId,setSelectedImageId]=useState<string|null>(null);
+ const [selectedSymbolId,setSelectedSymbolId]=useState<string|null>(null),[selectedImageId,setSelectedImageId]=useState<string|null>(null),[selectedCropId,setSelectedCropId]=useState<string|null>(null);
+ const [pageTextSpans,setPageTextSpans]=useState<PageTextSpan[]>([]),[pageTextSelection,setPageTextSelection]=useState<PageTextSelection|null>(null),[cropDragActive,setCropDragActive]=useState(false),[pointerFeedback,setPointerFeedback]=useState("");
  const [resizeStart,setResizeStart]=useState<ResizeStart|null>(null),[resizePreview,setResizePreview]=useState<{id:string;rect:Rect}|null>(null);
  const [moveStart,setMoveStart]=useState<{id:string;clientX:number;clientY:number;rect:Rect}|null>(null),[movePreview,setMovePreview]=useState<{id:string;rect:Rect}|null>(null);
  const [markMoveStart,setMarkMoveStart]=useState<{id:string;clientX:number;clientY:number;kind:"point"|"rect"|"line";coords:Record<string,number>}|null>(null);
@@ -70,12 +74,60 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   return()=>{cancelled=true;try{renderTask?.cancel()}catch{}};
  },[pdfDoc,pageNumber,isNearViewport,targetCssWidth]);
 
+ useEffect(()=>{
+  if(!isNearViewport)return;
+  let cancelled=false;
+  pdfDoc.getPage(pageNumber).then(async page=>{
+   const unscaled=page.getViewport({scale:1}),scale=targetCssWidth/unscaled.width,viewport=page.getViewport({scale});
+   const content=await page.getTextContent();
+   if(cancelled)return;
+   let offset=0;const spans:PageTextSpan[]=[];
+   for(const raw of content.items){
+    if(!("str"in raw)||!raw.str)continue;
+    const item=raw as {str:string;transform:number[];width:number;dir?:string};
+    const t=item.transform,m=viewport.transform;
+    const tx=[m[0]!*t[0]!+m[2]!*t[1]!,m[1]!*t[0]!+m[3]!*t[1]!,m[0]!*t[2]!+m[2]!*t[3]!,m[1]!*t[2]!+m[3]!*t[3]!,m[0]!*t[4]!+m[2]!*t[5]!+m[4]!,m[1]!*t[4]!+m[3]!*t[5]!+m[5]!];
+    const fontSize=Math.max(5,Math.hypot(tx[2]!,tx[3]!)),height=fontSize*1.15,start=offset,end=start+item.str.length;
+    spans.push({id:spans.length,text:item.str,start,end,left:tx[4]!,top:tx[5]!-fontSize*.86,width:Math.max(2,item.width*scale),height,fontSize,angle:Math.atan2(tx[1]!,tx[0]!),dir:item.dir==="rtl"?"rtl":"ltr"});
+    offset=end+1;
+   }
+   if(!cancelled)setPageTextSpans(spans);
+  }).catch(error=>{if(!cancelled)console.warn("Could not build selectable PDF text layer.",error)});
+  return()=>{cancelled=true};
+ },[pdfDoc,pageNumber,targetCssWidth,isNearViewport]);
+
+ const handlePdfTextSelection=()=>{
+  const selection=window.getSelection(),root=overlayRef.current;
+  if(!selection||selection.isCollapsed||!root||!selection.toString().trim())return;
+  const range=selection.getRangeAt(0);
+  if(!root.contains(range.commonAncestorContainer))return;
+  const findSpan=(node:Node)=>((node.nodeType===Node.ELEMENT_NODE?node as Element:node.parentElement)?.closest("[data-pdf-text-item]") as HTMLElement|null);
+  const startSpan=findSpan(range.startContainer),endSpan=findSpan(range.endContainer);
+  if(!startSpan||!endSpan)return;
+  const start=Number(startSpan.dataset.start)+range.startOffset,end=Number(endSpan.dataset.start)+range.endOffset;
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return;
+  const rect=range.getBoundingClientRect(),pageRect=root.getBoundingClientRect();
+  setPageTextSelection({start,end,text:selection.toString(),rect:{x:clamp((rect.left-pageRect.left)/pageRect.width,0,1),y:clamp((rect.top-pageRect.top)/pageRect.height,0,1),w:clamp(rect.width/pageRect.width,0,1),h:clamp(rect.height/pageRect.height,0,1)}});
+  setPointerFeedback("");
+ };
+ const saveQuotePointer=async(embed:boolean)=>{
+  if(!pageTextSelection)return;
+  const uri=pdfSelectionPointer(pdfId,pageNumber,pageTextSelection.start,pageTextSelection.end),label="Quote · p. "+pageNumber;
+  onRegisterPointer?.(uri,label,pageTextSelection.text);
+  if(embed)onEmbedPointer?.(uri,label,pageTextSelection.text);
+  else{try{await navigator.clipboard.writeText(uri);setPointerFeedback("Quote pointer copied");}catch{setPointerFeedback(uri);}}
+  setPageTextSelection(null);window.getSelection()?.removeAllRanges();
+ };
+ 
  const getRelativeCoords=(clientX:number,clientY:number):Point=>{
   const rect=overlayRef.current?.getBoundingClientRect();if(!rect||!rect.width||!rect.height)return{x:.5,y:.5};
   return{x:clamp((clientX-rect.left)/rect.width,0,1),y:clamp((clientY-rect.top)/rect.height,0,1)};
  };
  const handlePointerDown=(event:React.PointerEvent<HTMLDivElement>)=>{
-  if(activeTool==="select"){if(!(event.target as HTMLElement).closest("[data-annot-ui]")){setSelectedTextId(null);setSelectedSymbolId(null);setSelectedImageId(null);}return;}
+  if(activeTool==="select"){
+   if(event.shiftKey&&!(event.target as HTMLElement).closest("[data-annot-ui]")){event.preventDefault();setCropDragActive(true);setPageTextSelection(null);const point=getRelativeCoords(event.clientX,event.clientY);setDragOrigin(point);setDragCurrent(point);try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}return;}
+   if(!(event.target as HTMLElement).closest("[data-annot-ui]")){setSelectedTextId(null);setSelectedSymbolId(null);setSelectedImageId(null);setSelectedCropId(null);setPageTextSelection(null);}return;
+  }
   if((event.target as HTMLElement).closest("[data-annot-ui]"))return;
   setSelectedTextId(null);setSelectedSymbolId(null);setSelectedImageId(null);
   const point=getRelativeCoords(event.clientX,event.clientY);
@@ -114,6 +166,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  };
  const handlePointerUp=(event:React.PointerEvent<HTMLDivElement>)=>{
   const rect=overlayRef.current?.getBoundingClientRect();
+  if(cropDragActive&&dragOrigin){const point=getRelativeCoords(event.clientX,event.clientY),x=Math.min(dragOrigin.x,point.x),y=Math.min(dragOrigin.y,point.y),w=Math.abs(point.x-dragOrigin.x),h=Math.abs(point.y-dragOrigin.y);if(w>.012&&h>.012)onAddAnnotation({type:"crop",page:pageNumber,color:activeColor,x,y,w:Math.min(1-x,w),h:Math.min(1-y,h)});setCropDragActive(false);setDragOrigin(null);setDragCurrent(null);try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}return;}
   if(moveStart){
    if(rect&&rect.width>0&&rect.height>0){const next=movePreview?.rect??{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)};onUpdateAnnotation(moveStart.id,{x:next.x,y:next.y})}
    setMoveStart(null);setMovePreview(null);return;
@@ -165,6 +218,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const previewUnderline=dragOrigin&&dragCurrent&&activeTool==="underline"?{x1:Math.min(dragOrigin.x,dragCurrent.x),x2:Math.max(Math.min(dragOrigin.x,dragCurrent.x)+.02,Math.max(dragOrigin.x,dragCurrent.x)),y:dragOrigin.y}:null;
  const previewBracket=dragOrigin&&dragCurrent&&activeTool==="bracket"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
  const previewTextBox=dragOrigin&&dragCurrent&&activeTool==="text"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
+ const previewCrop=dragOrigin&&dragCurrent&&cropDragActive?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragOrigin.x-dragCurrent.x),h:Math.abs(dragOrigin.y-dragCurrent.y)}:null;
  const startMarkMove=(event:React.PointerEvent<Element>,item:PDFAnnotation,kind:"point"|"rect"|"line")=>{
   if(activeTool!=="select"||(event.target as HTMLElement).closest("[data-annot-control]"))return;
   event.preventDefault();event.stopPropagation();
@@ -180,9 +234,9 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   setSelectedTextId(item.type==="text"?item.id:null);setSelectedImageId(item.type==="image"?item.id:null);setSelectedSymbolId(null);setMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
   setMovePreview({id:item.id,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
  };
- const startResize=(event:React.PointerEvent<HTMLButtonElement>,item:PDFTextAnnotation|PDFImageAnnotation,edge:ResizeEdge)=>{
+ const startResize=(event:React.PointerEvent<HTMLButtonElement>,item:PDFTextAnnotation|PDFImageAnnotation|PDFCropAnnotation,edge:ResizeEdge)=>{
   event.preventDefault();event.stopPropagation();try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
-  setSelectedTextId(item.type==="text"?item.id:null);setSelectedImageId(item.type==="image"?item.id:null);setResizeStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h},edge});
+  setSelectedTextId(item.type==="text"?item.id:null);setSelectedImageId(item.type==="image"?item.id:null);setSelectedCropId(item.type==="crop"?item.id:null);setResizeStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h},edge});
   setResizePreview({id:item.id,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
  };
  const toolHandleStyle=(position:Record<string,string>):React.CSSProperties=>({position:"absolute",width:9,height:9,borderRadius:2,background:"#d8aa63",border:"1px solid #4b2618",zIndex:30,...position});
@@ -201,7 +255,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
 
  return <div data-page={pageNumber} data-darkreader-ignore ref={element=>{wrapperRef.current=element;registerPageElement(pageNumber,element)}} style={{width:cssWidth+"px",height:cssHeight+"px"}} className="pdf-page-shell relative mx-auto bg-white shadow-lg flex-shrink-0 select-none">
   <canvas ref={canvasRef} style={{width:cssWidth+"px",height:cssHeight+"px",display:"block",backgroundColor:"#fff",colorScheme:"light",filter:"none",mixBlendMode:"normal",forcedColorAdjust:"none"}} data-darkreader-ignore/>
-  <div ref={overlayRef} data-testid={"pdf-page-overlay-"+pageNumber} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={()=>{setDragOrigin(null);setDragCurrent(null);setResizeStart(null);setResizePreview(null);setMoveStart(null);setMovePreview(null);setMarkMoveStart(null);setMarkMovePreview(null)}} style={{touchAction:activeTool==="select"?"auto":"none"}} className={"absolute inset-0 "+(activeTool==="select"?"cursor-default":"cursor-crosshair")}>
+  <div ref={overlayRef} data-testid={"pdf-page-overlay-"+pageNumber} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={()=>{setDragOrigin(null);setDragCurrent(null);setCropDragActive(false);setResizeStart(null);setResizePreview(null);setMoveStart(null);setMovePreview(null);setMarkMoveStart(null);setMarkMovePreview(null)}} style={{touchAction:activeTool==="select"?"auto":"none"}} className={"absolute inset-0 "+(activeTool==="select"?"cursor-default":"cursor-crosshair")}>
    {bookmarked&&<div data-annot-ui title="Bookmarked revision page" style={{position:"absolute",right:0,top:0,width:0,height:0,borderTop:"30px solid #710912",borderLeft:"30px solid transparent",filter:"drop-shadow(0 1px 1px #0005)"}}/>}
    {annotations.filter(a=>a.type==="highlight").map(item=>item.type==="highlight"?<div key={item.id} style={{left:(markMoveStart?.id===item.id?(markMovePreview?.x??item.x):item.x)*100+"%",top:(markMoveStart?.id===item.id?(markMovePreview?.y??item.y):item.y)*100+"%",width:item.w*100+"%",height:item.h*100+"%",backgroundColor:item.color,opacity:.42,mixBlendMode:"multiply",position:"absolute",pointerEvents:activeTool==="select"?"auto":"none",cursor:activeTool==="select"?"move":"default"}} onPointerDown={event=>startMarkMove(event,item,"rect")}/>:null)}
    {(annotations.some(a=>a.type==="underline")||previewUnderline)&&<svg className={"absolute inset-0 w-full h-full "+(activeTool==="select"?"pointer-events-auto":"pointer-events-none")}>{annotations.filter(a=>a.type==="underline").map(item=>item.type==="underline"?<line key={item.id} x1={(markMoveStart?.id===item.id?(markMovePreview?.x1??item.x1):item.x1)*100+"%"} y1={(markMoveStart?.id===item.id?(markMovePreview?.y1??item.y1):item.y1)*100+"%"} x2={(markMoveStart?.id===item.id?(markMovePreview?.x2??item.x2):item.x2)*100+"%"} y2={(markMoveStart?.id===item.id?(markMovePreview?.y2??item.y2):item.y2)*100+"%"} stroke={item.color} strokeWidth={2.5} strokeLinecap="round" style={{pointerEvents:activeTool==="select"?"stroke":"none",cursor:"move"}} onPointerDown={event=>startMarkMove(event,item,"line")}/>:null)}{previewUnderline&&<line x1={previewUnderline.x1*100+"%"} y1={previewUnderline.y*100+"%"} x2={previewUnderline.x2*100+"%"} y2={previewUnderline.y*100+"%"} stroke={activeColor} strokeWidth={2.5} strokeDasharray="4 2"/>}</svg>}
