@@ -1,11 +1,14 @@
 name: Build
 on:
   push:
-    branches: [main, feature/knowledge-workspace-foundation]
+    branches:
+      - main
+      - feature/knowledge-workspace-foundation
+      - feature/windows-tauri-desktop
   pull_request:
-    branches: [main]
+    branches: [main, feature/knowledge-workspace-foundation]
 jobs:
-  build:
+  web-build-and-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,3 +18,22 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npm test
+
+  windows-desktop-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: npm install
+      - run: npm run desktop:build -- --no-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-lab-windows-executable
+          path: src-tauri/target/release/study-lab.exe
+          if-no-files-found: error
+          retention-days: 14
