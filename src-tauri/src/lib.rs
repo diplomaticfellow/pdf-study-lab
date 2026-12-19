@@ -208,3 +208,41 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Study Lab");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn safe_document_ids_reject_path_traversal() {
+        assert!(safe_id("abc123-def").is_ok());
+        assert!(safe_id("../outside").is_err());
+        assert!(safe_id("nested/path").is_err());
+        assert!(safe_id("").is_err());
+    }
+
+    #[test]
+    fn study_data_defaults_to_empty_collections() {
+        let data = DocumentStudyData::default();
+        assert!(data.pins.is_empty());
+        assert!(data.marks.is_empty());
+        assert_eq!(data.next_pin_number, 0);
+    }
+
+    #[test]
+    fn library_metadata_can_be_written_and_read() {
+        let directory = tempdir().expect("temporary directory");
+        let index = vec![LibraryDocument {
+            id: "doc-123".to_string(),
+            name: "Kashf al-Shubuhat.pdf".to_string(),
+            added_at: 1234,
+        }];
+        let path = directory.path().join("library-index.json");
+        write_json_safely(&path, &index).expect("write index");
+        let restored = read_index(directory.path()).expect("read index");
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].id, "doc-123");
+        assert_eq!(restored[0].name, "Kashf al-Shubuhat.pdf");
+    }
+}
