@@ -472,3 +472,25 @@ body{font-size:var(--ui-text);line-height:var(--ui-line)}
  .pdf-selection-popover{max-width:calc(100vw - 34px);white-space:normal!important;flex-wrap:wrap}
  .pdf-backlinks-panel{align-items:flex-start}
 }
+
+
+.passage-backlinks{
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:6px;
+ margin:7px 0 4px 35px;
+ padding:6px 8px;
+ border-inline-start:2px solid var(--gold);
+ background:var(--surface-raised);
+}
+.passage-backlinks strong{color:var(--gold);font-size:8px;letter-spacing:.09em}
+.passage-backlinks button{
+ padding:3px 6px;
+ border:1px solid var(--espresso);
+ border-radius:4px;
+ background:var(--surface);
+ color:var(--parchment);
+ font-size:9px;
+}
+.passage-backlinks button:hover{border-color:var(--gold);color:var(--gold)}
