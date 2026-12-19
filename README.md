@@ -48,22 +48,23 @@ A pin stores its own identifier, page, normalized position, number, note title a
 
 Standalone notes, tags, graph links and the old notes sidebar are not part of the interface.
 
-## Local storage
+## Local-first desktop library
 
-This version is browser-local:
-- Normalized PDFs and retained originals: IndexedDB.
-- Numbered pin notes and pin positions: browser localStorage.
-- PDF annotations and their positions/text: browser localStorage.
+The Windows desktop application uses a user-selected library folder. Each document is stored under `documents/<document-id>/`:
+- `original.pdf`: the imported source PDF.
+- `reading.pdf`: the rasterized PDF shown by the reader.
+- `study.json`: numbered pin notes, PDF annotation geometry/content and the next pin number.
+- `library-index.json`: the library's document list.
 
-There are no accounts, server uploads or cross-device sync. Browser data clearing can remove local PDFs, pin notes and annotations. Keep your own copies of the original PDFs. A production multi-user version would need authentication, a database for pin and annotation metadata, and private object storage for PDFs; that backend is not implemented here.
+The selected library folder is remembered in the application's per-user configuration. The library itself consists of ordinary files and can be copied or backed up using File Explorer. Study Lab does not upload PDFs or study notes to a Study Lab server.
+
+Metadata writes use temporary-file replacement. The browser development build retains its IndexedDB/localStorage backend; the Windows desktop build uses the native filesystem library. Google Drive import/synchronisation and accounts/usage analytics are not included yet.
 
 ## Windows desktop application
 
-Study Lab is being transitioned to a Windows-first Tauri desktop application. The existing React/TypeScript interface and PDF reader are retained inside a native, resizable desktop window. The window has a 780 × 560 minimum size and can be resized or maximized; the frontend remains responsive within the available window.
+Study Lab is a Windows-first Tauri 2 desktop application. It reuses the React/TypeScript interface, PDF reader and annotation tools inside a native, resizable window. The window starts at 1440 × 920, has a 720 × 520 minimum size and retains responsive frontend breakpoints.
 
-The first desktop scaffold is in `src-tauri/`. The native shell currently wraps the existing interface. The current IndexedDB/localStorage persistence still uses the WebView's per-user application data; the next storage milestone is to move PDFs and study metadata into an explicit user-selected Study Lab library folder. Do not treat this initial shell as the completed folder-based storage migration.
-
-### Run the web development version
+### Run the browser development version
 
 Requirements: Node.js 24 or later.
 
@@ -72,13 +73,13 @@ npm install
 npm run dev
 ```
 
-### Run the Windows desktop development version
+### Run the Windows desktop version
 
 Requirements:
-- Windows 10/11
+- Windows 10 or 11
 - Node.js 24 or later
-- Rust stable with the MSVC toolchain
-- Microsoft C++ Build Tools (MSVC)
+- Rust stable and the MSVC toolchain
+- Microsoft C++ Build Tools
 - Microsoft Edge WebView2 Runtime
 
 ```bash
@@ -86,10 +87,10 @@ npm install
 npm run desktop:dev
 ```
 
-### Build the Windows executable
+Build the Windows installer bundles:
 
 ```bash
-npm run desktop:build -- --no-bundle
+npm run desktop:build
 ```
 
-The Windows CI workflow also builds the desktop executable and uploads it as a 14-day GitHub Actions artifact. Installer packaging (MSI/NSIS), the user-selected on-disk library, and the Google Drive integration are subsequent milestones.
+GitHub Actions also compiles the Windows executable. Manual installation and runtime QA on a physical Windows machine are still required.
