@@ -124,8 +124,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
    const pointer=parsePointer(focusPointer);
    if(!pointer||pointer.scheme!=="pdf"||pointer.pdfId!==pdfId||pointer.page!==pageNumber)return;
    let rect:Rect|null=null;
-   if("rect"in pointer){rect={x:pointer.rect.x/100,y:pointer.rect.y/100,w:pointer.rect.width/100,h:pointer.rect.height/100};}
-   else if("selection"in pointer){
+   if("rect"in pointer&&pointer.rect){rect={x:pointer.rect.x/100,y:pointer.rect.y/100,w:pointer.rect.width/100,h:pointer.rect.height/100};}
+   else if("start"in pointer&&"end"in pointer){
     const selected=pageTextSpans.filter(span=>span.end>pointer.start&&span.start<pointer.end);
     if(selected.length){const left=Math.min(...selected.map(item=>item.left)),top=Math.min(...selected.map(item=>item.top)),right=Math.max(...selected.map(item=>item.left+item.width)),bottom=Math.max(...selected.map(item=>item.top+item.height));const root=overlayRef.current;if(root)rect={x:left/root.clientWidth,y:top/root.clientHeight,w:(right-left)/root.clientWidth,h:(bottom-top)/root.clientHeight};}
    }
