@@ -170,62 +170,115 @@ function App(){
  const updateAnnotation=(id:string,patch:Partial<PDFAnnotation>)=>saveAnnotations(annotations.map(a=>a.id===id?{...a,...patch,updatedAt:Date.now()} as PDFAnnotation:a));
  const deleteAnnotation=(id:string)=>{saveAnnotations(annotations.filter(a=>a.id!==id));setData(d=>({...d,notes:d.notes.map(n=>({...n,linkedPdfAnnotations:(n.linkedPdfAnnotations??[]).filter(ref=>ref.annotationId!==id)}))}))};
  const linkAnnotation=(id:string,noteId:string|null)=>{const annotation=annotations.find(a=>a.id===id);if(!annotation||!selectedFile)return;saveAnnotations(annotations.map(a=>a.id===id?{...a,noteId:noteId??undefined,updatedAt:Date.now()} as PDFAnnotation:a));setData(d=>({...d,notes:d.notes.map(n=>({...n,linkedPdfAnnotations:(n.linkedPdfAnnotations??[]).filter(ref=>ref.annotationId!==id)}))}));if(activeNote){const ref:PDFMarkReference={fileId:selectedFile.id,fileName:selectedFile.name,annotationId:id,page:annotation.page,type:annotation.type};updateActive({linkedPdfAnnotations:noteId?[...(activeNote.linkedPdfAnnotations??[]).filter(x=>x.annotationId!==id),ref]:(activeNote.linkedPdfAnnotations??[]).filter(x=>x.annotationId!==id)})}};
- const noteLinks=(note:StudyNote)=>data.notes.filter(n=>n.id!==note.id&&(note.parentId===n.id||n.parentId===note.id||note.links.includes(n.id)||note.linkedPassages.some(id=>n.linkedPassages.includes(id))||(note.linkedPdfAnnotations??[]).some(ref=>(n.linkedPdfAnnotations??[]).some(other=>other.fileId===ref.fileId&&other.annotationId===ref.annotationId))));
- const backlinks=(note:StudyNote)=>data.notes.filter(n=>n.id!==note.id&&noteLinks(n).some(target=>target.id===note.id));
  const stableNoteNumber=(note:StudyNote)=>[...data.notes].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)).findIndex(n=>n.id===note.id)+1;
  const describeAnnotation=(annotation:PDFAnnotation)=>{
   if(annotation.type==="pin")return "Pin #"+(annotation.number??"")+" · page "+annotation.page;
   if(annotation.type==="text")return "Text · "+annotation.text.slice(0,100);
   if(annotation.type==="image")return "Image · page "+annotation.page;
+  if(annotation.type==="crop")return "Crop region · page "+annotation.page;
   if(annotation.type==="symbol")return (annotation.symbol==="memorise"?"Memorise":annotation.symbol==="tick"?"Must-read":annotation.symbol==="square"?"Very important":annotation.symbol==="arrow"?"Read passage":annotation.symbol==="optional-arrow"?"Optional read":"Star")+" · page "+annotation.page;
   return annotation.type+" · page "+annotation.page;
  };
  const allPdfMarks=files.flatMap(file=>(annotationsByFile[file.id]??readAnnotations(file.path)).map(annotation=>({file,annotation})));
+ const annotationByPointer=(uri:string)=>allPdfMarks.find(({file,annotation})=>pointerUriForAnnotation(file.id,annotation)===uri);
+ const bookPointerTargets:SavedPointerTarget[]=allBooks.flatMap(book=>[
+  {uri:notePointer(book.id),label:"Book · "+book.title,previewText:book.author},
+  ...book.passages.map((passage,index)=>({uri:notePointer(book.id,passage.id),label:"Passage "+(index+1)+" · "+book.title,previewText:passage.text.slice(0,280)}))
+ ]);
+ const notePointerTargets:SavedPointerTarget[]=data.notes.flatMap(note=>[
+  {uri:notePointer(note.id),label:"Note · "+note.title,previewText:note.content.replace(/<[^>]*>/g," ").slice(0,240)},
+  ...parseNoteBlocks(note.id,note.content).map(block=>({uri:notePointer(note.id,block.id),label:"Block · "+note.title+" · "+(block.text.slice(0,70)||block.type),previewText:block.text.slice(0,400)}))
+ ]);
+ const pdfPointerTargets:SavedPointerTarget[]=files.flatMap(file=>[
+  {uri:pdfPagePointer(file.id,1),label:"PDF · "+file.name},
+  ...allPdfMarks.filter(item=>item.file.id===file.id).map(({annotation})=>({uri:pointerUriForAnnotation(file.id,annotation),label:describeAnnotation(annotation)+" · "+file.name,previewText:annotation.type==="text"?annotation.text:undefined}))
+ ]);
+ const pointerTargets=Array.from(new Map([...notePointerTargets,...bookPointerTargets,...pdfPointerTargets,...recentPointers].map(target=>[target.uri,target])).values());
  const graphBaseNodes:KnowledgeNode[]=[
-  ...data.notes.map(note=>({id:noteRefId(note.id),label:note.title,detail:note.pinNumber?"PDF pin #"+note.pinNumber:"Notebook note",kind:"note" as const})),
-  ...files.map(file=>({id:pdfRefId(file.id),label:file.name,detail:"PDF source",kind:"pdf" as const})),
-  ...allPdfMarks.map(({file,annotation})=>({id:annotationRefId(file.id,annotation.id),label:describeAnnotation(annotation),detail:file.name,kind:"mark" as const})),
-  ...allBooks.map(book=>({id:bookRefId(book.id),label:book.title,detail:"Text source · "+book.author,kind:"book" as const})),
-  ...allBooks.flatMap(book=>book.passages.map((passage,index)=>({id:passageRefId(book.id,passage.id),label:passage.text.slice(0,90)||("Passage "+(index+1)),detail:book.title+" · passage "+(index+1),kind:"passage" as const})))
+  ...data.notes.map(note=>({id:notePointer(note.id),label:note.title,detail:note.pinNumber?"PDF pin #"+note.pinNumber:"Note",kind:"note" as const})),
+  ...data.notes.flatMap(note=>parseNoteBlocks(note.id,note.content).map(block=>({id:notePointer(note.id,block.id),label:block.text.slice(0,65)||"Note block",detail:note.title+" · "+block.type,kind:"block" as const}))),
+  ...files.map(file=>({id:pdfPagePointer(file.id,1),label:file.name,detail:"PDF source",kind:"pdf" as const})),
+  ...allPdfMarks.map(({file,annotation})=>({id:pointerUriForAnnotation(file.id,annotation),label:describeAnnotation(annotation),detail:file.name,kind:annotation.type==="crop"?"crop" as const:"mark" as const})),
+  ...allBooks.map(book=>({id:notePointer(book.id),label:book.title,detail:"Text book · "+book.author,kind:"book" as const})),
+  ...allBooks.flatMap(book=>book.passages.map((passage,index)=>({id:notePointer(book.id,passage.id),label:passage.text.slice(0,90)||("Passage "+(index+1)),detail:book.title+" · passage "+(index+1),kind:"passage" as const})))
  ];
  const graphEdgeDraft:KnowledgeEdge[]=[];
- const edge=(source:string,target:string)=>{if(source!==target)graphEdgeDraft.push({source,target})};
- for(const file of files){const pdfId=pdfRefId(file.id);for(const {annotation} of allPdfMarks.filter(item=>item.file.id===file.id)){const markId=annotationRefId(file.id,annotation.id);edge(pdfId,markId);if(annotation.noteId)edge(markId,noteRefId(annotation.noteId));}}
- for(const book of allBooks){const bookId=bookRefId(book.id);for(const passage of book.passages)edge(bookId,passageRefId(book.id,passage.id));}
- for(const note of data.notes){
-  for(const passageId of note.linkedPassages){const passageBook=allBooks.find(book=>book.passages.some(passage=>passage.id===passageId));if(passageBook)edge(noteRefId(note.id),passageRefId(passageBook.id,passageId));}
-  for(const ref of note.linkedPdfAnnotations??[])edge(noteRefId(note.id),annotationRefId(ref.fileId,ref.annotationId));
-  if(note.parentId)edge(noteRefId(note.id),noteRefId(note.parentId));
-  for(const linkedId of note.links)edge(noteRefId(note.id),noteRefId(linkedId));
+ const edge=(source:string,target:string)=>{if(source&&target&&source!==target)graphEdgeDraft.push({source,target})};
+ for(const {file,annotation} of allPdfMarks){
+  const source=pointerUriForAnnotation(file.id,annotation),page=pdfPagePointer(file.id,annotation.page);
+  edge(page,source);
+  if(annotation.noteId)edge(source,notePointer(annotation.noteId));
+  for(const target of annotation.links??[])edge(source,target);
+  if(annotation.type==="text")for(const target of extractPointerTokens(annotation.text))edge(source,target);
  }
- for(const connection of data.connections??[])edge(connection.source,connection.target);
- const uniqueEdges=[...new Map(graphEdgeDraft.map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
+ for(const book of allBooks){
+  const bookUri=notePointer(book.id);
+  for(const passage of book.passages)edge(bookUri,notePointer(book.id,passage.id));
+ }
+ const noteReferences=data.notes.flatMap(note=>extractNoteReferences(note.id,note.content));
+ const legacyNoteReferences=data.notes.flatMap(note=>[
+  ...(note.parentId?[{source:notePointer(note.id),target:notePointer(note.parentId),createdAt:note.updatedAt}]:[]),
+  ...note.links.map(id=>({source:notePointer(note.id),target:notePointer(id),createdAt:note.updatedAt})),
+  ...note.linkedPassages.flatMap(id=>{const book=allBooks.find(item=>item.passages.some(passage=>passage.id===id));return book?[{source:notePointer(note.id),target:notePointer(book.id,id),createdAt:note.updatedAt}]:[]}),
+  ...(note.linkedPdfAnnotations??[]).flatMap(ref=>{const annotation=allPdfMarks.find(item=>item.file.id===ref.fileId&&item.annotation.id===ref.annotationId)?.annotation;return annotation?[{source:notePointer(note.id),target:pointerUriForAnnotation(ref.fileId,annotation),createdAt:note.updatedAt}]:[]})
+ ]);
+ const connectionReferences=(data.connections??[]).filter(reference=>Boolean(parsePointer(reference.source)&&parsePointer(reference.target)));
+ const annotationReferences=allPdfMarks.flatMap(({file,annotation})=>{
+  const source=pointerUriForAnnotation(file.id,annotation);
+  return [...(annotation.links??[]),...(annotation.type==="text"?extractPointerTokens(annotation.text):[])].filter(target=>parsePointer(target)).map(target=>({source,target,createdAt:annotation.updatedAt}));
+ });
+ const allReferences=uniqueReferences([...noteReferences,...legacyNoteReferences,...connectionReferences,...annotationReferences]);
+ allReferences.forEach(reference=>edge(reference.source,reference.target));
  const graphNodes=graphBaseNodes.filter(node=>!search||normalizeArabic(node.label+" "+(node.detail??"")).includes(normalizeArabic(search)));
- const graphEdges=uniqueEdges;
- const linkTargets=graphBaseNodes.map(node=>({id:node.id,label:(node.kind==="note"?"Note":node.kind==="pdf"?"PDF":node.kind==="mark"?"PDF mark":node.kind==="passage"?"Passage":"Book")+" · "+node.label.slice(0,90)}));
+ const graphEdges=[...new Map(graphEdgeDraft.map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
+ const backlinkIndex=buildBacklinkIndex(allReferences);
+ const backlinksFor=(uri:string)=>backlinkIndex[uri]??[];
  const createKnowledgeLink=(source:string,target:string)=>{
-  if(!source||!target||source===target)return;
-  setData(current=>{const connections=current.connections??[];if(connections.some(item=>item.source===source&&item.target===target||item.source===target&&item.target===source))return current;return {...current,connections:[...connections,{source,target}]};});
+  if(!parsePointer(source)||!parsePointer(target)||source===target)return;
+  setData(current=>({...current,connections:uniqueReferences([...(current.connections??[]),{source,target,createdAt:Date.now()}])}));
  };
- const openKnowledgeReference=(targetId:string)=>{
-  if(targetId.startsWith("note:")){const noteId=decodeURIComponent(targetId.slice(5));if(data.notes.some(note=>note.id===noteId)){setSelectedNote(noteId);setSplit(true);setMode("study");}return;}
-  if(targetId.startsWith("pdf:")){const fileId=decodeURIComponent(targetId.slice(4));if(files.some(file=>file.id===fileId)){setSelectedSource(fileId);setFocusPdfPage(null);setMode("study");}return;}
-  if(targetId.startsWith("annotation:")){
-   const [encodedFile,encodedAnnotation]=targetId.slice("annotation:".length).split(":");
-   if(!encodedFile||!encodedAnnotation)return;
-   const fileId=decodeURIComponent(encodedFile),annotationId=decodeURIComponent(encodedAnnotation),file=files.find(item=>item.id===fileId);
-   if(!file)return;
-   const annotation=(annotationsByFile[fileId]??readAnnotations(file.path)).find(item=>item.id===annotationId);
-   setSelectedSource(fileId);setMode("study");setFocusPdfPage(annotation?.page??null);
-   if(annotation?.type==="pin"&&annotation.noteId){setSelectedNote(annotation.noteId);setSplit(true);}
+ const addRecentPointer=(uri:string,label:string,previewText?:string,previewImage?:string)=>{
+  if(!parsePointer(uri))return;
+  setRecentPointers(current=>[{uri,label,previewText,previewImage},...current.filter(item=>item.uri!==uri)].slice(0,40));
+ };
+ const registerPointer=(uri:string,label:string,previewText?:string)=>{
+  addRecentPointer(uri,label,previewText);
+ };
+ const embedPointer=(uri:string,label:string,previewText?:string,previewImage?:string)=>{
+  addRecentPointer(uri,label,previewText,previewImage);
+  setPendingNoteEmbed({id:uid(),uri,label,previewText,previewImage});
+  setSplit(true);
+ };
+ const openKnowledgePointer=(uri:string)=>{
+  const pointer=parsePointer(uri);
+  if(!pointer)return;
+  if(pointer.scheme==="note"){
+   const note=data.notes.find(item=>item.id===pointer.noteId);
+   if(note){setSelectedNote(note.id);setSelectedSource("");setSplit(true);setMode("study");setFocusNoteBlock(pointer.blockId??null);return;}
+   const book=allBooks.find(item=>item.id===pointer.noteId);
+   if(book){setSelectedSource(book.id);setSelectedNote("");setSplit(false);setFocusPassageId(pointer.blockId??null);setMode("study");return;}
    return;
   }
-  if(targetId.startsWith("book:")){const bookId=decodeURIComponent(targetId.slice(5));if(allBooks.some(book=>book.id===bookId)){setSelectedSource(bookId);setFocusPdfPage(null);setMode("study");}return;}
-  if(targetId.startsWith("passage:")){
-   const [encodedBook,encodedPassage]=targetId.slice("passage:".length).split(":");if(!encodedBook||!encodedPassage)return;
-   const bookId=decodeURIComponent(encodedBook),passageId=decodeURIComponent(encodedPassage);if(allBooks.some(book=>book.id===bookId&&book.passages.some(passage=>passage.id===passageId))){setSelectedSource(bookId);setFocusPdfPage(null);setFocusPassageId(passageId);setMode("study");}
+  if(pointer.scheme==="pdf"){
+   const file=files.find(item=>item.id===pointer.pdfId);
+   if(!file)return;
+   setSelectedSource(file.id);setSelectedNote("");setFocusPdfPage(pointer.page);setFocusPointer(uri);setMode("study");
+   if("annotationId"in pointer){
+    const annotation=(annotationsByFile[file.id]??readAnnotations(file.path)).find(item=>item.id===pointer.annotationId);
+    if(annotation?.type==="pin"&&annotation.noteId){setSelectedNote(annotation.noteId);setSplit(true);}
+   }
+   return;
+  }
+  if(pointer.scheme==="media"){
+   const file=files.find(item=>item.id===pointer.mediaId);
+   if(file){setSelectedSource(file.id);setMode("study");}
   }
  };
+ const pointerBacklinksForNote=(note:StudyNote)=>[
+  ...backlinksFor(notePointer(note.id)),
+  ...parseNoteBlocks(note.id,note.content).flatMap(block=>backlinksFor(notePointer(note.id,block.id)))
+ ];
+ const [focusNoteBlock,setFocusNoteBlock]=useState<string|null>(null);
  const exportNotePdf=(note:StudyNote)=>{const printWindow=window.open("","_blank");if(!printWindow){window.alert("Allow pop-ups to export this note as a PDF.");return}const parsed=new DOMParser().parseFromString(note.content,"text/html");parsed.querySelectorAll("script,iframe,object,embed").forEach(el=>el.remove());parsed.body.querySelectorAll("*").forEach(el=>{Array.from(el.attributes).forEach(attr=>{if(attr.name.toLowerCase().startsWith("on")||(attr.name==="href"&&!/^(https?:|mailto:|#)/i.test(attr.value)))el.removeAttribute(attr.name)})});const escape=(value:string)=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");const refs=note.linkedPassages.map(id=>{const passage=allBooks.flatMap(b=>b.passages).find(p=>p.id===id);const book=allBooks.find(b=>b.passages.some(p=>p.id===id));const quote=note.passageAnchors?.find(a=>a.passageId===id)?.quote??passage?.text;return passage&&book?'<li><strong>'+escape(book.title)+'</strong><p>'+escape(quote??passage.text)+'</p></li>':null}).filter(Boolean).join("");const pdfRefs=(note.linkedPdfAnnotations??[]).map(ref=>'<li><strong>'+escape(ref.fileName)+'</strong><p>PDF annotation · page '+ref.page+' · '+escape(ref.type)+'</p></li>').join("");printWindow.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+escape(note.title)+'</title><style>@page{margin:20mm}body{font:12pt/1.7 Georgia,serif;color:#211914;max-width:800px;margin:40px auto;padding:0 24px}h1{font-size:24pt;border-bottom:1px solid #362822;padding-bottom:12px}.meta{font:9pt Arial,sans-serif;color:#6b5a48;margin:12px 0 24px}.content{font:12pt/1.8 Arial,sans-serif}.content blockquote{border-left:3px solid #C28D39;padding-left:14px;color:#594a3b}.content mark{background:#f1d79c}h2,h3{font-family:Georgia,serif}li{margin:12px 0}li p{font:11pt/1.7 Arial,sans-serif;color:#594a3b}a{color:#710912}</style></head><body><h1>'+escape(note.title)+'</h1><div class="meta">Study Lab · '+new Date(note.updatedAt).toLocaleString()+' · '+note.tags.map(escape).join(" · ")+'</div><section class="content">'+parsed.body.innerHTML+'</section>'+(refs||pdfRefs?'<h2>Source references</h2><ol>'+refs+pdfRefs+'</ol>':"")+'</body></html>');printWindow.document.close();printWindow.focus();printWindow.print()};
  const exportNotes=async()=>{
   try{
