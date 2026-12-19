@@ -46,12 +46,13 @@ def load_model() -> None:
     log.info("Loading local HTR model: %s", MODEL_ID)
     try:
         dtype = choose_dtype()
-        processor = AutoProcessor.from_pretrained(MODEL_ID)
+        processor = AutoProcessor.from_pretrained(MODEL_ID, trust_remote_code=True)
         model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
             MODEL_ID,
             torch_dtype=dtype,
             device_map="auto",
             low_cpu_mem_usage=True,
+            trust_remote_code=True,
         )
         model.eval()
         device_name = "cuda" if torch.cuda.is_available() else "cpu"
