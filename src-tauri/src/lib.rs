@@ -295,6 +295,13 @@ mod tests {
     }
 
     #[test]
+    fn pdf_bytes_are_atomically_written_to_the_library() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("book.pdf");
+        write_bytes_safely(&path, b"%PDF-1.7 test").expect("write PDF");
+        assert_eq!(fs::read(path).expect("read PDF"), b"%PDF-1.7 test");
+    }
+    #[test]
     fn library_metadata_can_be_written_and_read() {
         let directory = tempdir().expect("temporary directory");
         let index = vec![LibraryDocument {
