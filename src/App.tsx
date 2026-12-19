@@ -12,6 +12,7 @@ import { parseEpubFile } from "./utils/epubImport";
 import { loadWorkspace, saveWorkspace, loadLocalPDFs, saveLocalPDF } from "./utils/workspaceStorage";
 import {notePointer,pdfPagePointer,pointerUriForAnnotation,parsePointer,extractPointerUrisFromHtml,extractNoteReferences,extractPointerTokens,buildBacklinkIndex,uniqueReferences,parseNoteBlocks,pointerLabel,type PointerReference} from "./utils/pointers";
 import {DEFAULT_VAULT_FOLDERS,DEFAULT_FOLDER_BY_ROLE,normalizeVaultData,safeVaultFileName,htmlToMarkdown,yamlQuote,type NoteRole,type VaultFolder} from "./utils/vault";
+import { rasterizePdfForLibrary } from "./utils/pdfRasterizer";
 
 type PDFEntry={id:string;path:string;name:string;kind:"pdf"};
 type Passage={id:string;text:string};
@@ -51,7 +52,7 @@ function App(){
  const [focusPointer,setFocusPointer]=useState<string|null>(null);
  const [pendingNoteEmbed,setPendingNoteEmbed]=useState<{id:string;uri:string;label:string;previewText?:string;previewImage?:string}|null>(null);
  const [recentPointers,setRecentPointers]=useState<SavedPointerTarget[]>([]);
- const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
+ const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("library");
  const [search,setSearch]=useState("");
  const [libraryQuery,setLibraryQuery]=useState("");
  const [libraryLanguage,setLibraryLanguage]=useState("all");
@@ -98,11 +99,11 @@ function App(){
  const activeNote=data.notes.find(n=>n.id===selectedNote);
  const passages=selectedBook?.passages??[];
  const visibleNotes=useMemo(()=>data.notes.filter(n=>!search||normalizeArabic(n.title+" "+n.content+" "+n.tags.join(" ")+" "+(n.tagIds??[]).map(id=>data.notes.find(tag=>tag.id===id)?.title??"").join(" ")).includes(normalizeArabic(search))),[data.notes,search]);
- const visibleNoteRows=useMemo(()=>{const ids=new Set(visibleNotes.map(n=>n.id));const rows:{note:StudyNote;depth:number}[]=[];const visited=new Set<string>();const visit=(note:StudyNote,depth:number)=>{if(visited.has(note.id))return;visited.add(note.id);rows.push({note,depth});visibleNotes.filter(child=>child.parentId===note.id).forEach(child=>visit(child,depth+1))};visibleNotes.filter(note=>!note.parentId||!ids.has(note.parentId)).forEach(note=>visit(note,0));visibleNotes.filter(note=>!visited.has(note.id)).forEach(note=>visit(note,0));return rows},[visibleNotes]);
+ const visibleNoteRows=useMemo(()=>[...visibleNotes].sort((a,b)=>b.updatedAt-a.updatedAt),[visibleNotes]);
  useEffect(()=>{if(!selectedBook||!focusPassageId)return;requestAnimationFrame(()=>document.getElementById("passage-"+focusPassageId)?.scrollIntoView({block:"center",behavior:"smooth"}))},[selectedBook?.id,focusPassageId]);
  const saveNote=(note:StudyNote)=>setData(d=>({...d,notes:d.notes.some(n=>n.id===note.id)?d.notes.map(n=>n.id===note.id?note:n):[note,...d.notes]}));
  const deleteNote=()=>{if(!activeNote)return;if(!window.confirm("Delete this note permanently from this browser workspace?"))return;const cleaned=Object.fromEntries(files.map(file=>{const list=annotationsByFile[file.id]??readAnnotations(file.path);const next=list.map(a=>a.noteId===activeNote.id?{...a,noteId:undefined}:a);if(next.some((a,i)=>a.noteId!==list[i]?.noteId))localStorage.setItem(annotationKey(file.path),JSON.stringify(next));return [file.id,next]}));setAnnotationsByFile(current=>({...current,...cleaned}));setData(d=>({...d,notes:d.notes.filter(n=>n.id!==activeNote.id).map(n=>n.parentId===activeNote.id?{...n,parentId:activeNote.parentId}:n)}));setSelectedNote("")};
- const createNote=(parentId?:string,role:NoteRole="evergreen",folderId?:string)=>{const parent=parentId?data.notes.find(note=>note.id===parentId):undefined;const resolvedRole=parent?.role??role;const n:StudyNote={id:uid(),title:parentId?"Untitled subnote":resolvedRole==="rough"?"Quick note":resolvedRole==="source"?"Untitled source":resolvedRole==="tag"?"Untitled tag":resolvedRole==="index"?"Untitled index":resolvedRole==="template"?"Untitled template":"Untitled note",content:resolvedRole==="template"?"":defaultNoteContent(resolvedRole),createdAt:Date.now(),updatedAt:Date.now(),parentId,role:resolvedRole,folderId:parent?.folderId??folderId??DEFAULT_FOLDER_BY_ROLE[resolvedRole],status:resolvedRole==="evergreen"?"baby":undefined,templateFor:resolvedRole==="template"?"evergreen":undefined,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[],tagIds:[]};saveNote(n);setSelectedNote(n.id);setMode("study")};
+ const createNote=()=>{const now=Date.now();const note:StudyNote={id:uid(),title:"Untitled note",content:"",createdAt:now,updatedAt:now,role:"evergreen",folderId:DEFAULT_FOLDER_BY_ROLE.evergreen,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[],tagIds:[]};saveNote(note);setSelectedNote(note.id);setMode("study");setShowVault(true);setSplit(true)};
  const createVaultFolder=()=>{const name=window.prompt("Name this vault folder");if(!name?.trim())return;const id="folder:"+uid();setData(current=>({...current,folders:[...(current.folders??DEFAULT_VAULT_FOLDERS),{id,name:name.trim()}]}))};
  const createTagForActive=()=>{if(!activeNote)return;const name=window.prompt("Name the new tag note");if(!name?.trim())return;const existing=data.notes.find(note=>note.role==="tag"&&note.title.trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase());if(existing){updateActive({tagIds:Array.from(new Set([...(activeNote.tagIds??[]),existing.id]))});return;}const tag:StudyNote={id:uid(),title:name.trim(),content:"",createdAt:Date.now(),updatedAt:Date.now(),role:"tag",folderId:DEFAULT_FOLDER_BY_ROLE.tag,linkedPassages:[],linkedPdfAnnotations:[],links:[],tags:[],tagIds:[]};setData(current=>({...current,notes:[tag,...current.notes.map(note=>note.id===activeNote.id?{...note,tagIds:Array.from(new Set([...(note.tagIds??[]),tag.id])),updatedAt:Date.now()}:note)]}));};
  const updateActive=(patch:Partial<StudyNote>)=>{if(!activeNote)return;saveNote({...activeNote,...patch,updatedAt:Date.now()})};
@@ -140,11 +141,33 @@ function App(){
   const picked=Array.from(event.target.files??[]).filter(file=>file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf"));
   event.currentTarget.value="";
   if(!picked.length)return;
-  const additions:PDFEntry[]=[];const urls:Record<string,string>={};
+  const additions:PDFEntry[]=[];
+  const urls:Record<string,string>={};
   try{
-   for(const file of picked){const id="local:"+uid();await saveLocalPDF({id:id.slice(6),name:file.name,blob:file,addedAt:Date.now()});additions.push({id,path:id,name:file.name,kind:"pdf"});urls[id]=URL.createObjectURL(file);}
-   setFiles(current=>[...current,...additions]);setLocalUrls(current=>({...current,...urls}));setSelectedSource(additions[0]!.id);setUploadMessage(additions.length+" PDF"+(additions.length===1?"":"s")+" saved in this browser's local library.");
-  }catch(error){Object.values(urls).forEach(URL.revokeObjectURL);setUploadMessage(error instanceof Error?error.message:"Could not save the selected PDF files. Check available browser storage.");}
+   for(let index=0;index<picked.length;index++){
+    const file=picked[index]!;
+    setUploadMessage("Preparing "+file.name+" · rasterizing pages…");
+    const rasterized=await rasterizePdfForLibrary(file,(page,total)=>{
+     setUploadMessage("Rasterizing "+file.name+" · page "+page+" of "+total+" · document "+(index+1)+" of "+picked.length);
+    });
+    const id="local:"+uid();
+    await saveLocalPDF({id:id.slice(6),name:file.name,blob:rasterized,addedAt:Date.now()});
+    additions.push({id,path:id,name:file.name,kind:"pdf"});
+    urls[id]=URL.createObjectURL(rasterized);
+   }
+   setFiles(current=>[...current,...additions]);
+   setLocalUrls(current=>({...current,...urls}));
+   setSelectedSource(additions[0]!.id);
+   setMode("library");
+   setUploadMessage("Imported "+additions.length+" PDF"+(additions.length===1?"":"s")+". Pages were rasterized for consistent Arabic rendering and saved in this browser.");
+  }catch(error){
+   Object.values(urls).forEach(URL.revokeObjectURL);
+   if(additions.length){
+    setFiles(current=>[...current,...additions]);
+    setLocalUrls(current=>({...current,...urls}));
+   }
+   setUploadMessage(error instanceof Error?error.message:"Could not import these PDFs. Check that the files are valid and your browser has enough memory and storage.");
+  }
  };
  const annotations=annotationsByFile[selectedSource]??[];
  const readAnnotations=(path:string)=>{
