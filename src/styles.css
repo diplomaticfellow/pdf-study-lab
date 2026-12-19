@@ -494,3 +494,19 @@ body{font-size:var(--ui-text);line-height:var(--ui-line)}
  font-size:9px;
 }
 .passage-backlinks button:hover{border-color:var(--gold);color:var(--gold)}
+
+
+/* Clear source-linking and local OCR setup guidance */
+.pointer-help{padding:7px 10px;border-bottom:1px solid var(--espresso);background:var(--surface-raised);color:var(--muted);font-size:10px;line-height:1.5}
+.pointer-help strong{color:var(--parchment)}
+.pointer-help code{padding:1px 4px;border-radius:3px;background:var(--ground);color:var(--gold);font-weight:700}
+.pointer-suggestion-preview{display:block!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)!important}
+.ocr-setup-details{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--espresso);border-radius:6px;background:var(--surface-raised);color:var(--parchment)}
+.ocr-setup-details summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--gold);font-size:11px;font-weight:700;list-style:none}
+.ocr-setup-details summary::-webkit-details-marker{display:none}
+.ocr-setup-details[open] summary svg{transform:rotate(180deg)}
+.ocr-setup-details p,.ocr-setup-details small{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
+.ocr-setup-details pre{overflow:auto;margin:0;padding:9px;background:var(--ground);border:1px solid var(--espresso);border-radius:4px;color:var(--gold);font:11px/1.5 ui-monospace,monospace}
+.ocr-setup-details button{display:inline-flex;align-items:center;align-self:flex-start;gap:6px;padding:6px 9px;border:1px solid var(--espresso);border-radius:4px;background:var(--surface);color:var(--parchment);font-size:10px}
+.knowledge-graph .graph-controls>button{padding:6px 9px;border:1px solid var(--espresso);border-radius:5px;background:var(--surface);color:var(--muted);font-size:10px}
+.knowledge-graph .graph-controls>button.active{border-color:var(--gold);background:var(--surface-raised);color:var(--gold)}
