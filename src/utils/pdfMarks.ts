@@ -15,6 +15,8 @@ export interface PDFMark {
   y2?: number;
   symbol?: PDFMarkSymbol;
   stars?: number;
+  size?: number;
+  locked?: boolean;
   text?: string;
   src?: string;
   alt?: string;
