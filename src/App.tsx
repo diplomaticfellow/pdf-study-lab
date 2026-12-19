@@ -247,7 +247,7 @@ function App(){
   }
  }
  const graphNodes=Array.from(graphNodeMap.values()).filter(node=>!search||normalizeArabic(node.label+" "+(node.detail??"")).includes(normalizeArabic(search)));
- const graphEdges=allReferences.map(reference=>({source:reference.source,target:reference.target}));
+ const graphEdges=[...new Map(allReferences.map(reference=>{const item={source:reference.source,target:reference.target};return [[item.source,item.target].sort().join("::"),item] as const;})).values()];
  const graphStructureEdges=[...new Map(graphStructureEdgeDraft.map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
  const backlinkIndex=buildBacklinkIndex(allReferences);
  const backlinksFor=(uri:string)=>backlinkIndex[uri]??[];
