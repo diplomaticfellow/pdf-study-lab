@@ -383,7 +383,22 @@ function App(){
    {!filteredLibraryBooks.length&&!filteredLibraryFiles.length&&<p className="empty">{allBooks.length||files.length?"No books or PDFs match these filters.":"Your library is empty. Upload PDFs or import structured text to get started."}</p>}
   </section>}
   {mode==="study"&&<section className={showVault?"study-workspace":"study-workspace vault-collapsed"}>
-   {showVault&&<aside className="study-sidebar"><div className="sidebar-heading"><span>VAULT</span><div className="vault-actions"><button onClick={()=>createNote()} title="New note"><Plus size={16}/></button><button onClick={()=>setShowVault(false)} title="Hide Vault"><X size={16}/></button></div></div><input className="library-search" placeholder="Filter notes…" value={search} onChange={e=>setSearch(e.target.value)}/><div className="sidebar-section">NOTES · {visibleNotes.length}</div>{visibleNoteRows.map(({note,depth})=><button key={note.id} style={{paddingLeft:7+depth*14}} className={selectedNote===note.id?"note-row selected":"note-row"} onClick={()=>setSelectedNote(note.id)}><NotebookPen size={14}/><span>{note.title}</span></button>)}<div className="sidebar-section">SOURCES · {allBooks.length+files.length}</div>{allBooks.map(b=><button key={b.id} className={selectedSource===b.id?"note-row selected":"note-row"} onClick={()=>setSelectedSource(b.id)}><BookOpen size={14}/><span>{b.title}</span></button>)}{files.map(f=><button key={f.id} className={selectedSource===f.id?"note-row selected":"note-row"} onClick={()=>setSelectedSource(f.id)}><FileText size={16}/><span>{f.name}</span></button>)}</aside>}
+   {showVault&&<aside className="study-sidebar">
+    <div className="sidebar-heading"><span>MY VAULT</span><div className="vault-actions"><button onClick={createVaultFolder} title="Create a folder"><FolderPlus size={16}/></button><button onClick={()=>createNote()} title="New evergreen note"><Plus size={16}/></button><button onClick={()=>setShowVault(false)} title="Hide Vault"><X size={16}/></button></div></div>
+    <input className="library-search" placeholder="Search all notes and tags…" value={search} onChange={e=>setSearch(e.target.value)}/>
+    <div className="vault-folder-list">{(data.folders??DEFAULT_VAULT_FOLDERS).map(folder=>{
+     const folderNotes=visibleNoteRows.filter(({note})=>(note.folderId??DEFAULT_FOLDER_BY_ROLE[note.role??"evergreen"])===folder.id);
+     const count=data.notes.filter(note=>(note.folderId??DEFAULT_FOLDER_BY_ROLE[note.role??"evergreen"])===folder.id).length;
+     const role=folder.role??"evergreen";
+     return <section className="vault-folder" key={folder.id}>
+      <div className="vault-folder-heading"><Folder size={15}/><span>{folder.name}</span><small>{count}</small><button type="button" onClick={()=>createNote(undefined,role,folder.id)} title={"New note in "+folder.name}><Plus size={14}/></button></div>
+      <div className="vault-folder-notes">{folderNotes.map(({note,depth})=><button key={note.id} style={{paddingLeft:8+depth*13}} className={selectedNote===note.id?"note-row selected":"note-row"} onClick={()=>setSelectedNote(note.id)}><NotebookPen size={13}/><span>{note.title}</span>{note.role==="tag"&&<Tag size={11}/>}</button>)}</div>
+     </section>;
+    })}</div>
+    <div className="sidebar-section">SOURCE LIBRARY · {allBooks.length+files.length}</div>
+    {allBooks.map(b=><button key={b.id} className={selectedSource===b.id?"note-row selected":"note-row"} onClick={()=>setSelectedSource(b.id)}><BookOpen size={14}/><span>{b.title}</span></button>)}
+    {files.map(f=><button key={f.id} className={selectedSource===f.id?"note-row selected":"note-row"} onClick={()=>setSelectedSource(f.id)}><FileText size={16}/><span>{f.name}</span></button>)}
+   </aside>}
    <section className="study-main">
     <div className="study-toolbar"><div><span className="eyebrow">STUDY DESK</span><strong>{selectedBook?.title??selectedFile?.name??"Choose a source"}</strong></div><div className="toolbar-actions"><button onClick={()=>setShowVault(v=>!v)} title={showVault?"Hide Vault":"Show Vault"}>{showVault?<PanelLeftClose size={18}/>:<PanelLeftOpen size={18}/>}<span>Vault</span></button><button onClick={()=>setSplit(v=>!v)} title="Toggle notebook side pane">{split?<PanelRightClose size={18}/>:<PanelRightOpen size={18}/>}<span>{split?"Hide notebook":"Notebook"}</span></button><button onClick={()=>createNote()} title="New note"><Plus size={18}/><span>New note</span></button></div></div>
     <div className={split?"split-panes":"split-panes single-pane"}>
