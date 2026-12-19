@@ -482,7 +482,7 @@ function App() {
             </div>
             {noteQuery.trim() && (
               <div className="pin-search-results">
-                {pinResults.length ? pinResults.map(result => (
+                {pinResults.map(result => (
                   <button key={result.fileId + ":" + result.pin.id} type="button" className="pin-result" onClick={() => openSearchResult(result.fileId, result.pin)}>
                     <span className="pin-result-number">{result.pin.number}</span>
                     <span className="pin-result-copy">
