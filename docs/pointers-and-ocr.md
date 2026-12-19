@@ -59,9 +59,9 @@ Backlinks are calculated by reversing the same source-to-target relationships. T
 - A **cluster** is a set of nodes connected through those relationships. Isolated nodes have no links yet.
 - Clicking a node opens the source. Dragging rearranges the graph. The graph is an automatically generated view of your references, not another document you must keep manually organised.
 
-The default graph is a **reference graph**: books, PDFs and notes are shown, with fragment nodes added only when a real reference points to them. It does not draw automatic book → passage, note → paragraph or page → annotation lines. Those are containment relationships, not links you deliberately made.
+The default graph is a **reference graph**: it shows only nodes that participate in a real reference. Unlinked books and PDFs are hidden so the view is not cluttered. It does not draw automatic book → passage, note → paragraph or page → annotation lines. Those are containment relationships, not links you deliberately made.
 
-Choose **Show document structure** to display all passages, paragraphs and annotations plus their automatic containment lines. Use **References only** to return to the cleaner knowledge network. An unconnected book is expected to remain isolated until you link something to or from it.
+Choose **Show document structure** to display all books, PDFs, passages, paragraphs and annotations plus their automatic containment lines. Use **References only** to return to the actual knowledge network. A source appears in that view once a real reference points to or from it.
 
 ## Persistence and portability
 
