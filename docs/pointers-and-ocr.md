@@ -59,7 +59,9 @@ Backlinks are calculated by reversing the same source-to-target relationships. T
 - A **cluster** is a set of nodes connected through those relationships. Isolated nodes have no links yet.
 - Clicking a node opens the source. Dragging rearranges the graph. The graph is an automatically generated view of your references, not another document you must keep manually organised.
 
-The graph is deliberately source-centred. A note is not the only meaningful node: a particular quote, crop, page, or annotation can be the connection point.
+The default graph is a **reference graph**: books, PDFs and notes are shown, with fragment nodes added only when a real reference points to them. It does not draw automatic book → passage, note → paragraph or page → annotation lines. Those are containment relationships, not links you deliberately made.
+
+Choose **Show document structure** to display all passages, paragraphs and annotations plus their automatic containment lines. Use **References only** to return to the cleaner knowledge network. An unconnected book is expected to remain isolated until you link something to or from it.
 
 ## Persistence and portability
 
@@ -89,4 +91,6 @@ Printed OCR and handwritten OCR are separate paths:
 - The model card's published CER headline is inconsistent: it reports 3.82% in its introduction and 1.78% elsewhere. These are publisher claims, not an independently verified guarantee for your handwriting.
 - OCR is local-only in this app. Every result is labelled machine-generated and unverified. Correct it before treating it as a study note.
 
-Fedora setup is in [services/ocr/README.md](../services/ocr/README.md).
+From the repository root on Fedora, start the service with `bash scripts/start-ocr.sh`. The script creates a local virtual environment, installs CPU PyTorch and the OCR dependencies, then launches the server. The first model download is about 7.5 GB. Keep the terminal open. The browser now distinguishes an offline server from a server that is downloading/loading the model and polls health automatically.
+
+For NVIDIA/CUDA, install the matching PyTorch build first using the [official PyTorch selector](https://pytorch.org/get-started/locally/); see [services/ocr/README.md](../services/ocr/README.md) for the launcher override.
