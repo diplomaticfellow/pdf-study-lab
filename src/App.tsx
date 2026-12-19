@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { FileText, FolderOpen, MapPin, Plus, Search, Upload, X, Pencil, Trash2, Save, ArrowLeft } from "lucide-react";
 import pdfManifest from "./pdf-manifest.json";
 import { PDFReader } from "./components/PDFReader";
+import { RichTextEditor } from "./components/RichTextEditor";
 import { rasterizePdfForLibrary } from "./utils/pdfRasterizer";
 import { loadLocalPDFs, loadWorkspace, saveLocalPDF } from "./utils/workspaceStorage";
 import { nextPinNumber, normalizeSearchText, searchPinNotes, type StudyPin } from "./utils/pinNotes";
@@ -560,9 +561,9 @@ function App() {
 
             {dialog.mode === "view" ? (
               <>
-                <div className="pin-note-readonly" dir="auto">
-                  {activePin.noteContent.trim() ? activePin.noteContent : <span className="note-empty">This pin has no note yet.</span>}
-                </div>
+                {activePin.noteContent.trim()
+                  ? <RichTextEditor value={activePin.noteContent} editable={false} className="pin-rich-note"/>
+                  : <div className="pin-note-readonly note-empty">This pin has no note yet.</div>}
                 <footer className="pin-note-actions">
                   <span/>
                   <button type="button" className="primary-button" onClick={() => openPinEditor(dialog.fileId, activePin)}><Pencil size={14}/> Edit note</button>
@@ -573,7 +574,8 @@ function App() {
                 <label className="note-field-label">TITLE</label>
                 <input className="pin-title-input" value={draftTitle} onChange={event => setDraftTitle(event.target.value)} placeholder={"Pin " + activePin.number}/>
                 <label className="note-field-label">NOTE</label>
-                <textarea className="pin-content-input" dir="auto" value={draftContent} onChange={event => setDraftContent(event.target.value)} placeholder="Write the explanation or reminder for this page…"/>
+                <RichTextEditor value={draftContent} editable={true} onChange={setDraftContent}
+                  placeholder="Write the explanation or reminder for this page…" className="pin-rich-note pin-rich-note-edit"/>
                 <footer className="pin-note-actions">
                   <button type="button" className="danger-text-button" onClick={dialog.isNew ? cancelPinEditor : deletePin}><Trash2 size={14}/> {dialog.isNew ? "Discard pin" : "Delete pin"}</button>
                   <span/>
