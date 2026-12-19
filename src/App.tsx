@@ -231,7 +231,17 @@ function App(){
  });
  const allReferences=uniqueReferences([...noteReferences,...legacyNoteReferences,...connectionReferences,...annotationReferences]);
  allReferences.forEach(reference=>edge(reference.source,reference.target));
- const graphNodes=graphBaseNodes.filter(node=>!search||normalizeArabic(node.label+" "+(node.detail??"")).includes(normalizeArabic(search)));
+ const graphNodeMap=new Map(graphBaseNodes.map(node=>[node.id,node]));
+ for(const reference of allReferences){
+  for(const uri of [reference.source,reference.target]){
+   if(graphNodeMap.has(uri))continue;
+   const pointer=parsePointer(uri);if(!pointer)continue;
+   const kind:KnowledgeNode["kind"]=pointer.scheme==="media"?"media":pointer.scheme==="note"?(pointer.blockId?"block":"note"):("rect"in pointer?"crop":"selection"in pointer||"annotationId"in pointer?"mark":"pdf");
+   const detail=pointer.scheme==="pdf"?(files.find(file=>file.id===pointer.pdfId)?.name??"PDF source"):pointer.scheme==="note"?(data.notes.find(note=>note.id===pointer.noteId)?.title??allBooks.find(book=>book.id===pointer.noteId)?.title??"Note source"):"Media source";
+   graphNodeMap.set(uri,{id:uri,label:pointerLabel(pointer),detail,kind});
+  }
+ }
+ const graphNodes=Array.from(graphNodeMap.values()).filter(node=>!search||normalizeArabic(node.label+" "+(node.detail??"")).includes(normalizeArabic(search)));
  const graphEdges=[...new Map(graphEdgeDraft.map(item=>[[item.source,item.target].sort().join("::"),item])).values()];
  const backlinkIndex=buildBacklinkIndex(allReferences);
  const backlinksFor=(uri:string)=>backlinkIndex[uri]??[];
