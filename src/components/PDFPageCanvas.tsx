@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, Trash2, X, Link2, BookOpen } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
 import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation, PDFImageAnnotation, PDFCropAnnotation } from "./pdfTypes";
-import { pdfSelectionPointer,pointerUriForAnnotation } from "../utils/pointers";
+import { pdfSelectionPointer,pointerUriForAnnotation,parsePointer } from "../utils/pointers";
 import { formatTimestamp } from "./pdfTypes";
 
 export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | "pin" | PDFRevisionSymbol;
