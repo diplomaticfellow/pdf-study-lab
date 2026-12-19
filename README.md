@@ -1,38 +1,40 @@
 # Study Lab
 
-A local-first study workspace for reading your own Islamic books, annotating PDFs, writing linked notes, and building a personal knowledge graph.
+A deliberately small PDF study workspace. It has three jobs: keep PDFs readable, let you place numbered pins on exact page locations, and keep one study note attached to each pin.
 
-## Core workflow
+## The workflow
 
-1. Upload PDFs from the Library dashboard. Every uploaded PDF is rasterized page-by-page into an image-only viewing PDF so the appearance does not depend on the source PDF's embedded Arabic font encoding. The original upload is also preserved.
-2. Organise the library with science, sub-science, study stage, language, and source metadata when importing structured text. PDFs retain their folder paths when they are bundled under `public/pdfs`.
-3. Open a PDF in the Study desk. Build its source key and index, then annotate the pages directly as you study.
-4. Use tick, square, arrow, stars, underlines, brackets, and transparent text objects to turn the PDF into your layered summary.
-5. Revise through the complete-mark, symbols-only, tick-only, and folded-tick-page passes.
-6. Write simple notes alongside a document. Link notes to other notes or exact PDF pages with `[[wiki links]]`; backlinks show the reverse connections.
-7. Search Arabic and English notes, metadata, imported passages, and user-written PDF annotation text. Scanned page images themselves are not text-searchable.
-8. Export a complete ZIP backup containing workspace data, per-book annotations, source keys, page indices, bookmarks, and locally uploaded PDFs. Restore that ZIP in another browser to move the library.
+1. Upload one or more PDFs. Each page is rendered by PDF.js and rebuilt into an image-only PDF before it enters the Library.
+2. Open a PDF and choose **Add numbered pin**. Click the point on the page where the pin belongs.
+3. Study Lab assigns the next number and opens the note editor for that pin.
+4. Write the explanation or reminder and save it. The note is stored with that pin, not in a separate notes area.
+5. Later, click the numbered pin to open its note in read-only study mode. Choose **Edit note** only when you want to change it.
+6. Search the Library's **Search pin notes** field to find text inside pin titles and notes. The printed words on PDF pages are not indexed.
 
-## Included
+## PDF rasterization
 
-- **Library:** one collection for repository PDFs, locally uploaded PDFs, and manually imported text books.
-- **On-book study method:** per-book teacher/source key with colour attribution, topic-to-page index, foldable bookmarks, reference-numbered margin notes, and four layered revision passes (complete marks, symbols, ticks, all bookmarked pages).
-- **Revision marks:** tick (highest priority), square, arrow, one-to-three stars, underline, brackets, and highlights; ticks automatically bookmark their pages.
-- **Free-form PDF text objects:** transparent by default, no permanent outline, draggable and resizable from eight handles, with font family/size, bold, italic, underline, colour, alignment, and optional background controls.
-- **PDF reader:** PDF.js reader, page navigation, on-page annotation overlays, note links, and annotated PDF export.
-- **PDF normalization:** uploaded PDFs are rendered through PDF.js and rebuilt as image-only PDFs at approximately 200 DPI. The original upload is retained separately so the source is not lost. Rasterization uses browser CPU/canvas; no GPU or OCR is involved. Text selection, embedded text search, links, forms and vector content are not retained in the normalized viewing copy.
-- **Local PDF uploads:** original and normalized PDF Blobs are stored in IndexedDB, not temporary object URLs. Uploaded PDFs are restored automatically when the app opens again.
-- **Study desk:** split source reader and personal notebook.
-- **Rich notes:** headings, formatting, lists, blockquotes, highlighting, autosave, and links/backlinks.
-- **Knowledge links:** passage anchors, note-to-note `[[wiki links]]`, backlinks, parent/child notes, and note/source graph edges.
-- **Search:** Arabic-aware normalization for diacritics, alif variants, ya, tatweel, Persian characters, and Arabic-Indic digits.
-- **Manual text import:** TXT, Markdown, HTML, EPUB, and structured JSON. No provider account or API credentials are needed.
-- **Local-first persistence:** IndexedDB for workspace data and PDF binaries, with migration/fallback for older text workspaces.
-- **Portable backup:** ZIP export/restore includes notes, books, annotations, graph layout, and uploaded PDF files.
+- Uploaded PDFs are rasterized in the browser before they are saved to the Library.
+- PDFs already bundled under `public/pdfs` are rasterized the first time they are opened, then the normalized copy is cached locally.
+- PDF.js renders each source page to a high-resolution image; PDF-lib rebuilds those images into an image-only PDF.
+- The original uploaded PDF is retained separately in IndexedDB. The normalized copy is the one shown in the reader.
+- Rasterization uses browser CPU/canvas. It does not require a GPU or OCR.
+- The normalized PDF preserves page appearance, not the source's text layer. Text selection, PDF word search, vector objects, hyperlinks, forms and embedded text are not retained. Search is intentionally limited to pin-note content.
 
-## Study method
+Rasterization can fix embedded-font display inconsistencies only when PDF.js itself can render the source correctly. If PDF.js renders the input incorrectly, rasterization cannot recover information that was already rendered incorrectly.
 
-The PDF reader implements an on-book, layered revision workflow inspired by the SOK Academy orientation lecture. The book is the primary summary: source keys keep multiple explanations attributed, index entries map subjects to pages, ticks/squares/arrows/stars encode revision priority, and tick pages are bookmarked for rapid review. Text objects are transparent, borderless unless selected, and freely positionable/resizable with presentation-style formatting controls. The separate notes pane remains optional. See [`docs/study-method.md`](docs/study-method.md) for the complete guide and limitations.
+## Numbered pins and notes
+
+A pin stores its own identifier, page, normalized position, number, note title and note text. Pin numbering continues after the highest existing pin number in that PDF. Clicking a pin opens its note in read-only mode; editing is a deliberate separate action.
+
+Legacy pin notes from the previous workspace are migrated into the corresponding pins when possible. Standalone notes, tags, graph links and other old knowledge-workspace features are no longer part of the interface. Existing legacy data is left in the browser's old storage key rather than being destructively deleted.
+
+## Local storage
+
+This version is browser-local:
+- Normalized PDFs and retained originals: IndexedDB.
+- Numbered pin notes and pin positions: browser localStorage.
+
+There are no accounts, server uploads or cross-device sync. Browser data clearing can remove local PDFs and pin notes. Keep your own copies of the original PDFs. A production multi-user version would need authentication, a database for pin metadata and private object storage for PDFs; that backend is not implemented here.
 
 ## Run locally
 
@@ -44,24 +46,3 @@ npm run dev
 ```
 
 Then open the Vite URL shown in the terminal.
-
-## Adding PDFs
-
-Use **Add PDFs** on the Library dashboard. Each file is rasterized in the browser before it appears in the Library. The normalized copy is used for reading and annotation; the original upload is retained in IndexedDB and included in ZIP backups. Rasterization is lossy for text and vector features by design; it preserves page appearance, not selectable text.
-
-Current storage is local to the browser profile and device:
-- Notes and book metadata: IndexedDB.
-- Uploaded original and normalized PDFs: IndexedDB as binary Blobs.
-- PDF annotations and some reader metadata: browser localStorage.
-
-Nothing is uploaded to a server in this version. Clearing browser data, using another browser/profile, or changing devices will not transfer the library. Export a ZIP backup regularly.
-
-For PDFs that should ship with the website for every visitor, place them under `public/pdfs` in the repository. The PDF manifest generator scans that directory recursively during the build.
-
-## Structured text import
-
-The Import text dialog accepts TXT, Markdown, HTML, EPUB, and JSON. JSON can include title, author, language, science, sub-science, stage, edition, publisher, year, volume, source, source URL, and an ordered array of passages. The schema and example are in `docs/book-import.schema.json` and `docs/book-import.example.json`.
-
-## Deployment
-
-The frontend can be deployed as a static Vite site, but that alone does not make it a multi-user product. Production needs authentication, a shared database for notes/relationships/annotation metadata, and private object storage for original and normalized PDFs. A practical first production architecture is PostgreSQL plus S3-compatible object storage (or Supabase Auth + Postgres + Storage), with per-user access policies and signed file URLs. This backend is not yet implemented; the current release remains browser-local.
