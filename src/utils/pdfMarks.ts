@@ -17,6 +17,11 @@ export interface PDFMark {
   stars?: number;
   size?: number;
   fontSize?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  quote?: boolean;
+  textAlign?: "left" | "center" | "right";
   locked?: boolean;
   text?: string;
   src?: string;
