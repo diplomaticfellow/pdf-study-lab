@@ -30,7 +30,8 @@
     "@tiptap/extension-highlight": "^3.0.0",
     "jszip": "^3.10.1",
     "@tiptap/extension-underline": "^3.0.0",
-    "@tauri-apps/api": "^2.0.0"
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
