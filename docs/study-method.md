@@ -16,7 +16,7 @@ Open **Index & key** and add a key for each explanation, teacher, or other sourc
 
 Every new mark records its source key and colour. Text notes display the source code beside the note; highlights, underlines, brackets, and revision marks use the selected source colour. The annotation list also displays the source code. This lets one PDF accumulate several explanations without confusing who said what.
 
-Use one fixed marking legend across all books. A square always means **very important—read the complete numbered item**. Memorisation has its own separate **M** mark, so those two actions can never be confused. Older saved annotations remain visually intact; newly created marks always use this combined scheme.
+Use one fixed marking legend across all books. A square always means **very important—read the complete numbered item**. Memorisation has its own separate **M** mark, so those two actions can never be confused. Saved squares from the older memorisation-focused profile are migrated to the dedicated M mark when the workspace loads; squares from the older study profile remain squares. Newly created marks always use this combined scheme.
 
 Use codes that remain unambiguous years later. For example:
 
