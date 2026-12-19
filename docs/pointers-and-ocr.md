@@ -35,7 +35,7 @@ For a rectangle, the coordinates refer to the page's full rendered bounds, not t
 
 ### In notes
 
-Type `[[` and search the source suggestions. Press Enter to insert a link. Type `![[` to insert a source embed card. The embed contains the source URI and a cached text/image preview where one is available; the URI remains the authoritative target.
+Type `[[` and search the source suggestions. Search matches note titles, PDF names, book titles and passage text. Press Enter to insert a clickable link. Type `![[` to insert a source embed card with a cached preview where one is available. The editor toolbar buttons open these same link/embed pickers.
 
 Suggestions include notes, note blocks, imported book passages, PDF pages, pins, marks, crops, and recently selected PDF quotes.
 
@@ -43,14 +43,15 @@ Suggestions include notes, note blocks, imported book passages, PDF pages, pins,
 
 - Select actual PDF text to show **Copy quote link** and **Embed in note**.
 - Use **Shift + drag** in Select mode to place a rectangular crop pointer. Select the crop and choose **Embed crop** to put a cropped preview in the active note. The original PDF is not changed.
-- The page counter has a copy-page-pointer control.
-- The annotation list and text-object toolbar can copy a permanent pointer or connect the source to a pasted URI. Every connection uses the same `PointerReference` model.
+- The page counter has a copy-page-pointer control and an **Add page to note** action.
+- In the annotation list or selected text-annotation toolbar, use **Add to note** to embed the annotation in a study note.
+- Ordinary cross-references are made in the note editor with `[[`. There is no need to paste or manually construct pointer URIs.
 
 A quote pointer is based on PDF.js text offsets within one page. It requires a real embedded PDF text layer. Scanned-only pages have no selectable text until a text layer/OCR integration exists; use rectangular crop pointers for diagrams/manuscript areas in the meantime.
 
 ### Backlinks
 
-Backlinks are calculated by reversing the same source-to-target relationships. The note footer, PDF view and imported book passage view display linked mentions pointing at the current source. There is no manually maintained backlinks list.
+Backlinks are calculated by reversing the same source-to-target relationships. The note footer, PDF view and imported book passage view display linked mentions pointing at the current source. Click a backlink to jump back to the note/source that mentioned it. There is no manually maintained backlinks list.
 
 ## What the graph means
 
