@@ -165,7 +165,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const previewBracket=dragOrigin&&dragCurrent&&activeTool==="bracket"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
  const previewTextBox=dragOrigin&&dragCurrent&&activeTool==="text"?{x:Math.min(dragOrigin.x,dragCurrent.x),y:Math.min(dragOrigin.y,dragCurrent.y),w:Math.abs(dragCurrent.x-dragOrigin.x),h:Math.abs(dragCurrent.y-dragOrigin.y)}:null;
  const startMarkMove=(event:React.PointerEvent<Element>,item:PDFAnnotation,kind:"point"|"rect"|"line")=>{
-  if(activeTool!=="select"||(event.target as HTMLElement).closest("[data-annot-control"))return;
+  if(activeTool!=="select"||(event.target as HTMLElement).closest("[data-annot-control]"))return;
   event.preventDefault();event.stopPropagation();
   try{overlayRef.current?.setPointerCapture(event.pointerId)}catch{}
   const coords:Record<string,number>=item.type==="underline"?{x1:item.x1,y1:item.y1,x2:item.x2,y2:item.y2}:{x:item.x,y:item.y,w:"w"in item?item.w:0,h:"h"in item?item.h:0};
