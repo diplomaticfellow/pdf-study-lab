@@ -7,6 +7,7 @@ import { EMPTY_PDF_STUDY_METADATA } from "./components/pdfTypes";
 import pdfManifest from "./pdf-manifest.json";
 import { RichNoteEditor } from "./components/RichNoteEditor";
 import { ImageOcrImport } from "./components/ImageOcrImport";
+import { KnowledgeGraph,type KnowledgeNode,type KnowledgeEdge } from "./components/KnowledgeGraph";
 import { parseBookJson } from "./utils/bookImport";
 import { parseEpubFile } from "./utils/epubImport";
 import { loadWorkspace, saveWorkspace, loadLocalPDFs, saveLocalPDF } from "./utils/workspaceStorage";
@@ -18,13 +19,19 @@ type PDFMarkReference={fileId:string;fileName:string;annotationId:string;page:nu
 type NoteRevision={id:string;title:string;content:string;savedAt:number};
 type TextBook={id:string;title:string;author:string;language:"ar"|"en";source:string;edition?:string;publisher?:string;year?:string;volume?:string;sourceUrl?:string;science?:string;subScience?:string;stage?:string;passages:Passage[];kind:"text"};
 type StudyNote={id:string;title:string;content:string;createdAt:number;updatedAt:number;pinNumber?:number;pinFileId?:string;parentId?:string;linkedPassages:string[];passageAnchors?:PassageAnchor[];linkedPdfAnnotations?:PDFMarkReference[];revisions?:NoteRevision[];links:string[];tags:string[]};
-type AppData={books:TextBook[];notes:StudyNote[]};
+type KnowledgeConnection={source:string;target:string};
+type AppData={books:TextBook[];notes:StudyNote[];connections?:KnowledgeConnection[]};
 const initialFiles=(pdfManifest as {path:string;name:string}[]).map(x=>({...x,id:x.path,kind:"pdf" as const}));
 const DATA_KEY="pdf-study-lab:workspace:v1";
 const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
 const studyMetadataKey=(path:string)=>`pdf-study-lab:study-metadata:${path}`;
 const readStudyMetadata=(path:string):PDFStudyMetadata=>{try{return {...EMPTY_PDF_STUDY_METADATA,...JSON.parse(localStorage.getItem(studyMetadataKey(path))||"{}")}}catch{return EMPTY_PDF_STUDY_METADATA}};
 const uid=()=>crypto.randomUUID();
+const noteRefId=(id:string)=>"note:"+encodeURIComponent(id);
+const pdfRefId=(id:string)=>"pdf:"+encodeURIComponent(id);
+const annotationRefId=(fileId:string,annotationId:string)=>"annotation:"+encodeURIComponent(fileId)+":"+encodeURIComponent(annotationId);
+const bookRefId=(id:string)=>"book:"+encodeURIComponent(id);
+const passageRefId=(bookId:string,passageId:string)=>"passage:"+encodeURIComponent(bookId)+":"+encodeURIComponent(passageId);
 
 function normalizeArabic(s:string){return s.normalize("NFKC").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/\u0640/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ک/g,"ك").replace(/ی/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim()}
 function App(){
@@ -34,6 +41,7 @@ function App(){
  const [selectedSource,setSelectedSource]=useState<string>(initialFiles[0]?.id??"");
  const [selectedNote,setSelectedNote]=useState<string>("");
  const [selectedAnchor,setSelectedAnchor]=useState<PassageAnchor|null>(null);
+ const [focusPdfPage,setFocusPdfPage]=useState<number|null>(null);
  const [mode,setMode]=useState<"library"|"study"|"graph"|"search">("study");
  const [search,setSearch]=useState("");
  const [libraryQuery,setLibraryQuery]=useState("");
@@ -68,7 +76,7 @@ function App(){
  const [annotationsByFile,setAnnotationsByFile]=useState<Record<string,PDFAnnotation[]>>({});
  const [studyMetadataByFile,setStudyMetadataByFile]=useState<Record<string,PDFStudyMetadata>>({});
  const [uploadMessage,setUploadMessage]=useState("");
- useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){setData(value);setStorageReady(true)}});return()=>{cancelled=true}},[]);
+ useEffect(()=>{let cancelled=false;loadWorkspace<AppData>().then(value=>{if(!cancelled){setData({...value,connections:value.connections??[]});setStorageReady(true)}});return()=>{cancelled=true}},[]);
  useEffect(()=>{let cancelled=false;loadLocalPDFs().then(items=>{if(cancelled)return;const entries:PDFEntry[]=[];const urls:Record<string,string>={};for(const item of items){const id="local:"+item.id;entries.push({id,path:id,name:item.name,kind:"pdf"});urls[id]=URL.createObjectURL(item.blob)}setFiles(current=>[...current,...entries]);setLocalUrls(current=>({...current,...urls}));}).catch(error=>console.warn("Could not restore locally uploaded PDFs.",error));return()=>{cancelled=true}},[]);
  useEffect(()=>{if(storageReady)void saveWorkspace(data)},[data,storageReady]);
  const allBooks=data.books;
