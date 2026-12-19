@@ -77,6 +77,7 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const handlePointerDown=(event:React.PointerEvent<HTMLDivElement>)=>{
   if(activeTool==="select"){if(!(event.target as HTMLElement).closest("[data-annot-ui]")){setSelectedTextId(null);setSelectedSymbolId(null);setSelectedImageId(null);}return;}
   if((event.target as HTMLElement).closest("[data-annot-ui]"))return;
+  setSelectedTextId(null);setSelectedSymbolId(null);setSelectedImageId(null);
   const point=getRelativeCoords(event.clientX,event.clientY);
   try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
   setDragOrigin(point);setDragCurrent(point);
