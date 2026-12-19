@@ -95,7 +95,7 @@ function ensureBlockIds(editor:ReturnType<typeof useEditor>){
 
 function matchingTargets(targets:PointerTarget[],query:string){
  const q=query.trim().toLocaleLowerCase();
- return targets.filter(target=>!q||target.label.toLocaleLowerCase().includes(q)||target.uri.toLocaleLowerCase().includes(q)).slice(0,12);
+ return targets.filter(target=>!q||target.label.toLocaleLowerCase().includes(q)||target.uri.toLocaleLowerCase().includes(q)||(target.previewText??"").toLocaleLowerCase().includes(q)).slice(0,12);
 }
 
 export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPointer,onCreateReference,pendingEmbed,focusBlockId,onFocusBlockConsumed,onEmbedConsumed}:Props){
@@ -210,15 +210,15 @@ export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPoi
  return <div className="rich-editor" onClickCapture={handlePointerClick} onKeyDownCapture={handleSuggestionKeys}>
   <div className="rich-toolbar">
    {tools.map(tool=><button key={tool.label} type="button" title={tool.label} aria-label={tool.label} className={tool.active?"tool-active":""} onMouseDown={event=>event.preventDefault()} onClick={tool.run}>{tool.icon}</button>)}
-   <button type="button" title="Insert a link (type [[ to search)" aria-label="Insert link" onMouseDown={event=>event.preventDefault()} onClick={()=>insertPrefix(false)}><Link2 size={14}/></button>
-   <button type="button" title="Embed a source preview (type ![[ to search)" aria-label="Embed source" onMouseDown={event=>event.preventDefault()} onClick={()=>insertPrefix(true)}><Eye size={14}/></button>
+   <button type="button" title="Link a book, passage, PDF page or note" aria-label="Insert link" onMouseDown={event=>event.preventDefault()} onClick={()=>insertPrefix(false)}><Link2 size={14}/></button>
+   <button type="button" title="Embed a book, passage, PDF page or note preview" aria-label="Embed source" onMouseDown={event=>event.preventDefault()} onClick={()=>insertPrefix(true)}><Eye size={14}/></button>
    <button type="button" title="Insert an image" aria-label="Insert an image" onMouseDown={event=>event.preventDefault()} onClick={()=>imageInput.current?.click()}><ImagePlus size={14}/></button>
    <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event=>{const file=event.target.files?.[0];event.currentTarget.value="";if(file)void insertImage(file)}}/>
   </div>
   {suggestion&&<div className="pointer-suggestion-menu" role="listbox" aria-label="Knowledge pointer suggestions">
    <div className="pointer-suggestion-heading">{suggestion.embed?"EMBED SOURCE":"LINK SOURCE"} · {suggestion.query||"Recent sources"} <small>↑↓ to choose · Enter to insert</small></div>
-   {filteredTargets.length?filteredTargets.map((target,index)=><button key={target.uri} type="button" role="option" aria-selected={index===activeMenuIndex} className={index===activeMenuIndex?"active":""} onMouseDown={event=>event.preventDefault()} onClick={()=>openSuggestion(index)}><span>{target.label}</span><small>{target.uri}</small></button>):<p>No matching sources.</p>}
+   {filteredTargets.length?filteredTargets.map((target,index)=><button key={target.uri} type="button" role="option" aria-selected={index===activeMenuIndex} className={index===activeMenuIndex?"active":""} onMouseDown={event=>event.preventDefault()} onClick={()=>openSuggestion(index)}><span>{target.label}</span>{target.previewText&&<small className="pointer-suggestion-preview">{target.previewText.slice(0,150)}</small>}<small>{target.uri}</small></button>):<p>No matching sources.</p>}
   </div>}
-  <EditorContent editor={editor}/>
+  <div className="pointer-help"><strong>Link:</strong> type <code>[[</code> and choose a source. <strong>Embed:</strong> type <code>![[</code>. Click the inserted source to jump to it; backlinks appear below the note.</div>\n  <EditorContent editor={editor}/>
  </div>;
 }
