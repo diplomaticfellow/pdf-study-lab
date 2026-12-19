@@ -88,7 +88,6 @@ export async function rasterizePdfForLibrary(
   if(error instanceof Error)throw error;
   throw new Error("PDF rasterization failed. The source may be damaged or unsupported.");
  }finally{
-  if(source)await source.destroy();
-  else await loadingTask.destroy();
+  await loadingTask.destroy();
  }
 }
