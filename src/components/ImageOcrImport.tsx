@@ -132,7 +132,7 @@ export function ImageOcrImport({onExtracted}:Props){
    <button type="button" disabled={busy} className={mode==="handwritten"?"active":""} onClick={()=>{setMode("handwritten");setMessage("");}}>Handwriting</button>
    <button type="button" disabled={busy} className={mode==="printed"?"active":""} onClick={()=>{setMode("printed");setMessage("");}}>Printed text</button>
   </div>
-  {mode==="handwritten"&&<div className={"ocr-service-status "+(service.ready?"ready":"offline")}>
+  {mode==="handwritten"&&<div className={"ocr-service-status "+(service.ready?"ready":service.status)}>
    {service.ready?<CheckCircle2 size={14}/>:service.status==="loading"?<LoaderCircle size={14}/>:<AlertTriangle size={14}/>}
    <div><strong>{service.ready?"Local handwritten OCR ready":service.status==="loading"?"Local OCR is loading the model":service.status==="error"?"Local OCR failed to load":"Local handwritten OCR is offline"}</strong><small>{service.ready?service.model:service.status==="loading"?"The Python service is running. The first model download can take several minutes; this status checks automatically.":service.error??"The browser cannot launch the Python service for security reasons. Start it from a terminal on this computer."}</small></div>
    <button type="button" disabled={checking||busy} onClick={()=>void refreshService()} title="Check the local OCR service"><RefreshCw size={13}/></button>
