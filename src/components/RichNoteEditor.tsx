@@ -20,6 +20,7 @@ type Props={
  pendingEmbed?:PendingPointerEmbed|null;
  focusBlockId?:string|null;
  onFocusBlockConsumed?:()=>void;
+ onEmbedConsumed?:()=>void;
 };
 
 function StudyImageView({node,updateAttributes,selected}:NodeViewProps){
@@ -159,6 +160,7 @@ export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPoi
   if(exists)return;
   const target:PointerTarget={uri:pendingEmbed.uri,label:pendingEmbed.label,previewText:pendingEmbed.previewText,previewImage:pendingEmbed.previewImage};
   insertTarget(target,true);
+  onEmbedConsumed?.();
  },[editor,pendingEmbed?.id]);
 
  useEffect(()=>{
