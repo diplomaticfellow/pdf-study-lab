@@ -384,15 +384,15 @@ function App(){
    </section>
   </section>}
   {mode==="graph"&&<section className="graph-page">
-   <div className="page-heading"><div><p className="eyebrow">YOUR KNOWLEDGE NETWORK</p><h1>Graph view</h1><p>By default this shows books, PDFs and notes, joined only where you have created an actual reference. Passages, paragraphs and annotations appear when they are linked. You can expand the document structure separately.</p></div></div>
+   <div className="page-heading"><div><p className="eyebrow">YOUR KNOWLEDGE NETWORK</p><h1>Graph view</h1><p>By default this shows only sources that participate in a reference you created. Unlinked books and PDFs stay out of the way. Expand document structure when you want to browse everything.</p></div></div>
    <div className="graph-filter"><Search size={15}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Filter by PDF title, annotation, note, passage or tag…"/></div>
    <details className="graph-explainer">
     <summary>How to read this graph</summary>
     <div className="graph-explainer-grid">
      <div><strong>Nodes = actual sources or source fragments</strong><p>A note, a note paragraph, a PDF, a quote selection, a crop, a PDF mark, a book passage, or a media timestamp is its own node.</p></div>
      <div><strong>Lines = links you created</strong><p>A line means one source explicitly points to another. Being inside the same book or PDF does not automatically connect two items in the default view.</p></div>
-     <div><strong>Isolated books are normal</strong><p>A book with no line has not been linked to another source. Separate books stay separate until you connect a passage, page, or note between them.</p></div>
-     <div><strong>How to use it</strong><p>In a note, type [[ and choose a source. That creates the relationship. Switch to “Show document structure” only when you want to inspect a book’s passages or a PDF’s annotations.</p></div>
+     <div><strong>Isolated books are normal</strong><p>An unlinked book is hidden in the default view. It appears when one of its passages is linked, or when you expand document structure.</p></div>
+     <div><strong>How to use it</strong><p>In a note, type [[ and choose a source. That creates the relationship. Unlinked sources remain hidden until they are part of a reference. Switch to “Show document structure” to browse every book, passage and annotation.</p></div>
     </div>
    </details>
    <KnowledgeGraph nodes={graphNodes} edges={graphEdges} structureEdges={graphStructureEdges} onOpen={openKnowledgePointer}/>
