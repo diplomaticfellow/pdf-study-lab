@@ -35,6 +35,9 @@
     ],
     "category": "Education",
     "shortDescription": "A personal PDF study workspace",
-    "longDescription": "Read, annotate and organize PDF study materials in a local-first desktop workspace."
+    "longDescription": "Read, annotate and organize PDF study materials in a local-first desktop workspace.",
+    "icon": [
+      "icons/icon.ico"
+    ]
   }
 }
