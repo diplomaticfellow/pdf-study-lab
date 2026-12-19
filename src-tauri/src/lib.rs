@@ -69,13 +69,38 @@ fn index_path(root: &Path) -> PathBuf {
     root.join("library-index.json")
 }
 
+fn scan_document_metadata(root: &Path) -> Result<Vec<LibraryDocument>, String> {
+    let directory = root.join("documents");
+    if !directory.exists() { return Ok(Vec::new()); }
+    let mut documents = Vec::new();
+    for entry in fs::read_dir(directory).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if !entry.file_type().map_err(|e| e.to_string())?.is_dir() { continue; }
+        let id = entry.file_name().to_string_lossy().to_string();
+        if safe_id(&id).is_err() { continue; }
+        let metadata = entry.path().join("document.json");
+        if !metadata.is_file() { continue; }
+        let raw = fs::read_to_string(metadata).map_err(|e| e.to_string())?;
+        let document: LibraryDocument = serde_json::from_str(&raw).map_err(|e| format!("Invalid document metadata for {id}: {e}"))?;
+        if document.id == id && entry.path().join("reading.pdf").is_file() { documents.push(document); }
+    }
+    documents.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
+    Ok(documents)
+}
+
 fn read_index(root: &Path) -> Result<Vec<LibraryDocument>, String> {
     let path = index_path(root);
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    serde_json::from_str(&raw).map_err(|e| format!("Could not read the library index: {e}"))
+    let indexed = if path.exists() {
+        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        serde_json::from_str::<Vec<LibraryDocument>>(&raw).ok()
+    } else { None };
+    let valid = indexed.unwrap_or_default().into_iter()
+        .filter(|document| safe_id(&document.id).is_ok() && root.join("documents").join(&document.id).join("reading.pdf").is_file())
+        .collect::<Vec<_>>();
+    if !valid.is_empty() { return Ok(valid); }
+    let recovered = scan_document_metadata(root)?;
+    if !path.exists() || !recovered.is_empty() { write_json_safely(&path, &recovered)?; }
+    Ok(recovered)
 }
 
 #[tauri::command]
@@ -136,6 +161,7 @@ fn save_library_document(
         let added_at = SystemTime::now().duration_since(UNIX_EPOCH)
             .map_err(|e| e.to_string())?.as_millis() as u64;
         let document = LibraryDocument { id: id.clone(), name: name.clone(), added_at };
+        write_json_safely(&folder.join("document.json"), &document)?;
         let mut index = read_index(&root)?;
         index.push(document);
         write_json_safely(&index_path(&root), &index)?;
