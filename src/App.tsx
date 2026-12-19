@@ -26,6 +26,7 @@ const DATA_KEY="pdf-study-lab:workspace:v1";
 const annotationKey=(path:string)=>`pdf-study-lab:annotations:${path}`;
 const studyMetadataKey=(path:string)=>`pdf-study-lab:study-metadata:${path}`;
 const readStudyMetadata=(path:string):PDFStudyMetadata=>{try{return {...EMPTY_PDF_STUDY_METADATA,...JSON.parse(localStorage.getItem(studyMetadataKey(path))||"{}")}}catch{return EMPTY_PDF_STUDY_METADATA}};
+const migrateAnnotations=(items:PDFAnnotation[])=>items.map(annotation=>annotation.type==="symbol"&&annotation.symbol==="square"&&annotation.meaning?.action==="memorise"?({...annotation,symbol:"memorise",profileId:"combined-v1",meaning:MARK_MEANINGS.memorise} as PDFAnnotation):annotation);
 const uid=()=>crypto.randomUUID();
 const noteRefId=(id:string)=>"note:"+encodeURIComponent(id);
 const pdfRefId=(id:string)=>"pdf:"+encodeURIComponent(id);
@@ -139,7 +140,7 @@ function App(){
  const readAnnotations=(path:string)=>{
   try{
    const stored=JSON.parse(localStorage.getItem(annotationKey(path))||"[]") as PDFAnnotation[];
-   const migrated=stored.map(annotation=>annotation.type==="symbol"&&annotation.symbol==="square"&&annotation.meaning?.action==="memorise"?({...annotation,symbol:"memorise",profileId:"combined-v1",meaning:MARK_MEANINGS.memorise} as PDFAnnotation):annotation);
+   const migrated=migrateAnnotations(stored);
    if(JSON.stringify(migrated)!==JSON.stringify(stored))localStorage.setItem(annotationKey(path),JSON.stringify(migrated));
    return migrated;
   }catch{return []}
@@ -252,7 +253,10 @@ function App(){
    if(!Array.isArray(parsed.books)||!Array.isArray(parsed.notes))throw new Error("This is not a Study Lab workspace backup.");
    if(!window.confirm("Restore this workspace backup? Existing notes and books will be replaced. Export your current workspace first if you need to keep it."))return;
    setData({books:parsed.books as TextBook[],notes:parsed.notes as StudyNote[],connections:parsed.connections??[]});
-   if(parsed.pdfAnnotations){for(const [path,list] of Object.entries(parsed.pdfAnnotations)){if(Array.isArray(list))localStorage.setItem(annotationKey(path),JSON.stringify(list))}setAnnotationsByFile(Object.fromEntries(files.map(file=>[file.id,parsed.pdfAnnotations?.[file.path]??readAnnotations(file.path)])))}
+   if(parsed.pdfAnnotations){
+    const restored=Object.fromEntries(files.map(file=>{const list=parsed.pdfAnnotations?.[file.path];const migrated=Array.isArray(list)?migrateAnnotations(list):readAnnotations(file.path);if(Array.isArray(list))localStorage.setItem(annotationKey(file.path),JSON.stringify(migrated));return [file.id,migrated]}));
+    setAnnotationsByFile(restored);
+   }
    if(parsed.pdfStudyMetadata){for(const [path,meta] of Object.entries(parsed.pdfStudyMetadata))localStorage.setItem(studyMetadataKey(path),JSON.stringify(meta));setStudyMetadataByFile(Object.fromEntries(files.map(file=>[file.id,parsed.pdfStudyMetadata?.[file.path]??readStudyMetadata(file.path)])))}
    if(archive&&parsed.localPDFs?.length){
     const additions:PDFEntry[]=[];const urls:Record<string,string>={};
