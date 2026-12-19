@@ -423,7 +423,7 @@ function PageSurface({
                 title={mark.locked ? "Unlock annotation" : "Lock annotation"} aria-label={mark.locked ? "Unlock annotation" : "Lock annotation"}
                 onPointerDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); onUpdateMark(mark.id, { locked: !mark.locked }); }}>
-                {mark.locked ? <Lock size={12}/> : <Unlock size={12}/>}
+                {mark.locked ? <Unlock size={12}/> : <Lock size={12}/>}
               </button>}
             </div>
           );
