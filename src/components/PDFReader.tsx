@@ -3,7 +3,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist/types/src/displa
 import {
   ArrowLeft, MapPin, Minus, Plus, MousePointer, Highlighter, Underline, Brackets,
   Square, Check, ArrowRight, Star, Type, ImagePlus, Crop, Trash2, X, Save,
-  Download, PanelLeft, Lock, Unlock
+  Download, PanelLeft, Lock, Unlock, Bold, Italic, Quote, AlignLeft, AlignCenter, AlignRight
 } from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { StudyPin } from "../utils/pinNotes";
@@ -543,6 +543,7 @@ export function PDFReader({
   };
 
   const pageMarks = marks.filter(mark => mark.page === pageNumber);
+  const selectedMark = marks.find(mark => mark.id === selectedMarkId) ?? null;
 
   const revisionPages = useMemo(() => {
     const grouped = new Map<number, PDFMark[]>();
@@ -628,6 +629,33 @@ export function PDFReader({
           {activeTool === "star" && <select className="annotation-star-select" aria-label="Star priority" value={starCount} onChange={event => setStarCount(Number(event.target.value))}>
             {Array.from({ length: 7 }, (_, index) => index + 1).map(value => <option key={value} value={value}>{"★".repeat(value)}</option>)}
           </select>}
+          {selectedMark?.type === "text" && (
+            <div className="pdf-text-format-tools" role="toolbar" aria-label="Text annotation formatting">
+              <span className="pdf-format-label">Text</span>
+              <select aria-label="Text size" value={selectedMark.fontSize ?? 16}
+                onMouseDown={event => event.stopPropagation()}
+                onChange={event => onUpdateMark(selectedMark.id, { fontSize: Number(event.target.value) })}>
+                {[10, 12, 14, 16, 18, 22, 26, 32, 40].map(size => <option key={size} value={size}>{size}px</option>)}
+              </select>
+              <button type="button" aria-label="Bold" title="Bold" aria-pressed={!!selectedMark.bold}
+                className={selectedMark.bold ? "active" : ""} onMouseDown={event => event.preventDefault()}
+                onClick={() => onUpdateMark(selectedMark.id, { bold: !selectedMark.bold })}><Bold size={15}/></button>
+              <button type="button" aria-label="Italic" title="Italic" aria-pressed={!!selectedMark.italic}
+                className={selectedMark.italic ? "active" : ""} onMouseDown={event => event.preventDefault()}
+                onClick={() => onUpdateMark(selectedMark.id, { italic: !selectedMark.italic })}><Italic size={15}/></button>
+              <button type="button" aria-label="Underline" title="Underline" aria-pressed={!!selectedMark.underline}
+                className={selectedMark.underline ? "active" : ""} onMouseDown={event => event.preventDefault()}
+                onClick={() => onUpdateMark(selectedMark.id, { underline: !selectedMark.underline })}><Underline size={15}/></button>
+              <button type="button" aria-label="Quote style" title="Quote block" aria-pressed={!!selectedMark.quote}
+                className={selectedMark.quote ? "active" : ""} onMouseDown={event => event.preventDefault()}
+                onClick={() => onUpdateMark(selectedMark.id, { quote: !selectedMark.quote })}><Quote size={15}/></button>
+              <select aria-label="Text alignment" value={selectedMark.textAlign || "left"}
+                onMouseDown={event => event.stopPropagation()}
+                onChange={event => onUpdateMark(selectedMark.id, { textAlign: event.target.value as "left" | "center" | "right" })}>
+                <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+              </select>
+            </div>
+          )}
         </div>
         <div className="annotation-colors" aria-label="Annotation colour">
           {COLORS.map(color => <button key={color} type="button" aria-label={"Choose " + color + " annotation colour"}
