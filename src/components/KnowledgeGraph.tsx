@@ -22,7 +22,7 @@ export function KnowledgeGraph({nodes,edges,structureEdges=[],onOpen}:Props){
  const visibleNodes=useMemo(()=>{
   if(showStructure)return nodes;
   const endpoints=new Set(edges.flatMap(edge=>[edge.source,edge.target]));
-  return nodes.filter(node=>["note","pdf","book"].includes(node.kind)||endpoints.has(node.id));
+  return nodes.filter(node=>endpoints.has(node.id));
  },[nodes,edges,showStructure]);
  const visibleEdges=useMemo(()=>showStructure?[...edges,...structureEdges]:edges,[edges,structureEdges,showStructure]);
  const nodePositions=useMemo(()=>Object.fromEntries(visibleNodes.map((node,index)=>[node.id,positions[node.id]??defaultPosition(index)])),[visibleNodes,positions]);
