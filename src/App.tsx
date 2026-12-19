@@ -420,17 +420,17 @@ function App(){
  };
  const restoreWorkspace=async(file:File)=>{
   try{
-   let parsed:Partial<AppData>&{pdfAnnotations?:Record<string,PDFAnnotation[]>;pdfStudyMetadata?:Record<string,PDFStudyMetadata>;graphPositions?:Record<string,{x:number;y:number}>;knowledgeGraphPositions?:Record<string,{x:number;y:number}>;localPDFs?:{id:string;name:string;addedAt?:number}[]};
+   let parsed:Partial<AppData>&{pdfAnnotations?:Record<string,PDFAnnotation[]>;pdfStudyMetadata?:Record<string,PDFStudyMetadata>;graphPositions?:Record<string,{x:number;y:number}>;knowledgeGraphPositions?:Record<string,{x:number;y:number}>;localPDFs?:{id:string;name:string;addedAt?:number;archivePath?:string}[];vaultPdfPaths?:Record<string,string>;folders?:VaultFolder[]};
    let archive:JSZip|null=null;
    if(file.name.toLowerCase().endsWith(".zip")||file.type==="application/zip"){
     archive=await JSZip.loadAsync(file);
-    const workspaceFile=archive.file("workspace.json");
+    const workspaceFile=archive.file(".study-lab/workspace.json")??archive.file("workspace.json");
     if(!workspaceFile)throw new Error("This ZIP does not contain a Study Lab workspace.json file.");
     parsed=JSON.parse(await workspaceFile.async("text"));
    }else parsed=JSON.parse(await file.text());
    if(!Array.isArray(parsed.books)||!Array.isArray(parsed.notes))throw new Error("This is not a Study Lab workspace backup.");
    if(!window.confirm("Restore this workspace backup? Existing notes and books will be replaced. Export your current workspace first if you need to keep it."))return;
-   setData({books:parsed.books as TextBook[],notes:parsed.notes as StudyNote[],connections:parsed.connections??[]});
+   setData(normalizeVaultData({books:parsed.books as TextBook[],notes:parsed.notes as StudyNote[],connections:parsed.connections??[],folders:parsed.folders}));
    if(parsed.pdfAnnotations){
     const restored=Object.fromEntries(files.map(file=>{const list=parsed.pdfAnnotations?.[file.path];const migrated=Array.isArray(list)?migrateAnnotations(list):readAnnotations(file.path);if(Array.isArray(list))localStorage.setItem(annotationKey(file.path),JSON.stringify(migrated));return [file.id,migrated]}));
     setAnnotationsByFile(restored);
@@ -438,7 +438,7 @@ function App(){
    if(parsed.pdfStudyMetadata){for(const [path,meta] of Object.entries(parsed.pdfStudyMetadata))localStorage.setItem(studyMetadataKey(path),JSON.stringify(meta));setStudyMetadataByFile(Object.fromEntries(files.map(file=>[file.id,parsed.pdfStudyMetadata?.[file.path]??readStudyMetadata(file.path)])))}
    if(archive&&parsed.localPDFs?.length){
     const additions:PDFEntry[]=[];const urls:Record<string,string>={};
-    for(const meta of parsed.localPDFs){const entry=archive.file("pdfs/"+meta.id+".pdf");if(!entry)continue;const blob=await entry.async("blob");await saveLocalPDF({id:meta.id,name:meta.name,blob,addedAt:meta.addedAt??Date.now()});const id="local:"+meta.id;additions.push({id,path:id,name:meta.name,kind:"pdf"});urls[id]=URL.createObjectURL(blob)}
+    for(const meta of parsed.localPDFs){const entry=archive.file(meta.archivePath??"pdfs/"+meta.id+".pdf");if(!entry)continue;const blob=await entry.async("blob");await saveLocalPDF({id:meta.id,name:meta.name,blob,addedAt:meta.addedAt??Date.now()});const id="local:"+meta.id;additions.push({id,path:id,name:meta.name,kind:"pdf"});urls[id]=URL.createObjectURL(blob)}
     setFiles(current=>[...current.filter(file=>!additions.some(item=>item.id===file.id)),...additions]);setLocalUrls(current=>({...current,...urls}));
    }
    setGraphPositions(parsed.graphPositions??{});if(parsed.knowledgeGraphPositions)localStorage.setItem("pdf-study-lab:knowledge-graph-positions:v1",JSON.stringify(parsed.knowledgeGraphPositions));setSelectedNote("");setSelectedSource("");setMode("library");
