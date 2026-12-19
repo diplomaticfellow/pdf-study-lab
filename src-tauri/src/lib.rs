@@ -7,7 +7,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LibraryDocument {
     id: String,
@@ -95,15 +95,35 @@ fn read_index(root: &Path) -> Result<Vec<LibraryDocument>, String> {
     let path = index_path(root);
     let indexed = if path.exists() {
         let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        serde_json::from_str::<Vec<LibraryDocument>>(&raw).ok()
-    } else { None };
-    let valid = indexed.unwrap_or_default().into_iter()
-        .filter(|document| safe_id(&document.id).is_ok() && root.join("documents").join(&document.id).join("reading.pdf").is_file())
-        .collect::<Vec<_>>();
-    if !valid.is_empty() { return Ok(valid); }
-    let recovered = scan_document_metadata(root)?;
-    if !path.exists() || !recovered.is_empty() { write_json_safely(&path, &recovered)?; }
-    Ok(recovered)
+        serde_json::from_str::<Vec<LibraryDocument>>(&raw).unwrap_or_default()
+    } else { Vec::new() };
+
+    // Merge indexed entries with per-document metadata so a crash between
+    // writing a book folder and updating library-index.json cannot orphan it.
+    let discovered = scan_document_metadata(root)?;
+    let mut merged = Vec::new();
+    for document in indexed.into_iter().chain(discovered.into_iter()) {
+        if safe_id(&document.id).is_err() { continue; }
+        let folder = root.join("documents").join(&document.id);
+        if !folder.join("reading.pdf").is_file() || !folder.join("document.json").is_file() { continue; }
+        if !merged.iter().any(|existing: &LibraryDocument| existing.id == document.id) {
+            merged.push(document);
+        }
+    }
+    merged.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
+    if !path.exists() || indexed_snapshot_differs(root, &path, &merged) {
+        write_json_safely(&path, &merged)?;
+    }
+    Ok(merged)
+}
+
+fn indexed_snapshot_differs(root: &Path, path: &Path, merged: &[LibraryDocument]) -> bool {
+    let _ = root;
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Vec<LibraryDocument>>(&raw).ok())
+        .map(|current| current != merged)
+        .unwrap_or(true)
 }
 
 #[tauri::command]
