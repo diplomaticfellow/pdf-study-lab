@@ -87,14 +87,14 @@ export function htmlToMarkdown(html:string,resolvePointer?:(uri:string,label:str
   const element=node as HTMLElement,tag=element.tagName.toLowerCase();
   if(element.getAttribute("data-pointer-link")==="true")return inlineMarkdown(element,resolvePointer)+"\n\n";
   const children=Array.from(element.childNodes).map(render).join("");
-  if(/^h[1-6]$/.test(tag))return "#".repeat(Number(tag[1]))+" "+inlineMarkdown(element,resolvePointer).trim()+"\n\n";
+  if(/^h[1-6]$/.test(tag))return "#".repeat(Number(tag[1]))+" "+inlineMarkdown(element,resolvePointer).trim()+(element.dataset.blockId?" ^"+element.dataset.blockId:"")+"\n\n";
   if(tag==="p")return inlineMarkdown(element,resolvePointer).trim()+(element.dataset.blockId?" ^"+element.dataset.blockId:"")+"\n\n";
-  if(tag==="blockquote")return children.trim().split("\n").map(line=>"> "+line).join("\n")+"\n\n";
+  if(tag==="blockquote")return children.trim().split("\n").map(line=>"> "+line).join("\n")+(element.dataset.blockId?" ^"+element.dataset.blockId:"")+"\n\n";
   if(tag==="ul"||tag==="ol"){
    const items=Array.from(element.children).filter(child=>child.tagName.toLowerCase()==="li");
    return items.map((item,index)=>(tag==="ol"?(index+1)+". ":"- ")+inlineMarkdown(item,resolvePointer).trim()).join("\n")+"\n\n";
   }
-  if(tag==="li")return inlineMarkdown(element,resolvePointer).trim();
+  if(tag==="li")return inlineMarkdown(element,resolvePointer).trim()+(element.dataset.blockId?" ^"+element.dataset.blockId:"");
   if(tag==="pre")return "```\n"+element.textContent+"\n```\n\n";
   if(tag==="hr")return "---\n\n";
   if(tag==="div")return children+"\n";
