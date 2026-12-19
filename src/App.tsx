@@ -456,8 +456,8 @@ function App(){
    <div className="ribbon-spacer"/>
    <label className="ribbon-action" title="Add PDFs" aria-label="Add PDFs"><Upload/><input type="file" accept="application/pdf,.pdf" multiple onChange={event=>void upload(event)} hidden/></label>
    <button type="button" className="ribbon-action" onClick={()=>setShowImporter(true)} title="Import text" aria-label="Import text"><Plus/></button>
-   <button type="button" className="ribbon-action" onClick={exportNotes} title="Export workspace backup" aria-label="Export workspace"><Download/></button>
-   <label className="ribbon-action" title="Restore workspace backup" aria-label="Restore workspace"><History/><input type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={e=>{const file=e.target.files?.[0];if(file)void restoreWorkspace(file);e.currentTarget.value="";}}/></label>
+   <button type="button" className="ribbon-action" onClick={exportNotes} title="Export a portable Obsidian-compatible Markdown vault with PDFs and Study Lab annotations" aria-label="Export Markdown vault"><Download/></button>
+   <label className="ribbon-action" title="Restore a Study Lab backup or exported Markdown vault" aria-label="Restore workspace"><History/><input type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={e=>{const file=e.target.files?.[0];if(file)void restoreWorkspace(file);e.currentTarget.value="";}}/></label>
   </aside>
   <div className="app-content">
    {uploadMessage&&<div className="upload-status" role="status">{uploadMessage}</div>}
