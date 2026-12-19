@@ -163,12 +163,12 @@ export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPoi
 
  useEffect(()=>{
   if(!editor||!focusBlockId)return;
-  let found:{from:number;to:number}|null=null;
+  let blockPosition=-1;
   editor.state.doc.descendants((node,pos)=>{
-   if(found)return false;
-   if(node.attrs.blockId===focusBlockId){found={from:pos,to:pos+node.nodeSize};return false}
+   if(blockPosition>=0)return false;
+   if(node.attrs.blockId===focusBlockId){blockPosition=pos;return false}
   });
-  if(found){editor.commands.focus();editor.commands.setTextSelection(found.from+1);document.querySelector('[data-block-id="'+CSS.escape(focusBlockId)+'"]')?.scrollIntoView({block:"center",behavior:"smooth"});onFocusBlockConsumed?.();}
+  if(blockPosition>=0){editor.commands.focus();editor.commands.setTextSelection(blockPosition+1);document.querySelector('[data-block-id="'+CSS.escape(focusBlockId)+'"]')?.scrollIntoView({block:"center",behavior:"smooth"});onFocusBlockConsumed?.();}
  },[editor,focusBlockId]);
 
  const handlePointerClick=(event:React.MouseEvent<HTMLDivElement>)=>{
