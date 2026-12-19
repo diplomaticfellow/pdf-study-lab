@@ -98,7 +98,7 @@ function matchingTargets(targets:PointerTarget[],query:string){
  return targets.filter(target=>!q||target.label.toLocaleLowerCase().includes(q)||target.uri.toLocaleLowerCase().includes(q)).slice(0,12);
 }
 
-export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPointer,onCreateReference,pendingEmbed,focusBlockId,onFocusBlockConsumed}:Props){
+export function RichNoteEditor({noteId,content,onChange,pointerTargets,onOpenPointer,onCreateReference,pendingEmbed,focusBlockId,onFocusBlockConsumed,onEmbedConsumed}:Props){
  const imageInput=useRef<HTMLInputElement|null>(null);
  const [suggestion,setSuggestion]=useState<Suggestion|null>(null);
  const [activeMenuIndex,setActiveMenuIndex]=useState(0);
