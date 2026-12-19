@@ -3,11 +3,13 @@ import type { PDFDocumentProxy } from "pdfjs-dist/types/src/display/api";
 import {
   ArrowLeft, ChevronLeft, ChevronRight, MapPin, Minus, Plus,
   MousePointer, Highlighter, Underline, Brackets, Square, Check,
-  ArrowRight, Star, Type, ImagePlus, Crop, Trash2, Pencil, X, Save
+  ArrowRight, Star, Type, ImagePlus, Crop, Trash2, Pencil, X, Save, Download
 } from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { StudyPin } from "../utils/pinNotes";
 import type { PDFMark, PDFMarkSymbol } from "../utils/pdfMarks";
+import type { PDFAnnotation } from "./pdfTypes";
+import { exportAnnotatedPdf } from "../utils/pdfExport";
 import { clampMarkPoint } from "../utils/pdfMarks";
 
 type MarkTool = "select" | "highlight" | "underline" | "bracket" | "crop" | PDFMarkSymbol | "text";
@@ -109,6 +111,7 @@ export function PDFReader({
   const [textPosition, setTextPosition] = useState<{x:number;y:number}|null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [starCount, setStarCount] = useState(1);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -307,6 +310,17 @@ export function PDFReader({
     if (activeTool === "select") setSelectedMarkId(null);
   };
 
+  const exportMarks = async () => {
+    setExporting(true);
+    try {
+      await exportAnnotatedPdf(pdfUrl, title, marks as unknown as PDFAnnotation[]);
+    } catch (cause) {
+      window.alert(cause instanceof Error ? cause.message : "Could not export this annotated PDF.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const saveTextMark = (event: React.FormEvent) => {
     event.preventDefault();
     if (!textPosition || !textDraft.trim()) return;
@@ -315,7 +329,7 @@ export function PDFReader({
     } else {
       onAddMark({
         type: "text", page: pageNumber, color: activeColor,
-        x: textPosition.x, y: textPosition.y, w: .34, h: .12,
+        x: Math.min(textPosition.x, .66), y: Math.min(textPosition.y, .88), w: .34, h: .12,
         text: textDraft.trim()
       });
     }
@@ -377,6 +391,7 @@ export function PDFReader({
           <button type="button" onClick={() => setZoom(value => Math.max(.6, +(value - .1).toFixed(2)))} disabled={zoom <= .6} title="Zoom out"><Minus size={16}/></button>
           <span className="reader-zoom">{Math.round(zoom * 100)}%</span>
           <button type="button" onClick={() => setZoom(value => Math.min(2, +(value + .1).toFixed(2)))} disabled={zoom >= 2} title="Zoom in"><Plus size={16}/></button>
+          <button type="button" onClick={() => void exportMarks()} disabled={exporting || loading || !marks.length} title="Download PDF with annotations"><Download size={15}/></button>
           <button type="button" className={isAddingPin ? "add-pin-button active" : "add-pin-button"} onClick={onToggleAddPin}>
             <MapPin size={15}/>{isAddingPin ? "Click page to place pin" : "Add numbered pin"}
           </button>
