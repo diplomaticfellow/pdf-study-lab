@@ -239,10 +239,33 @@ mod tests {
             added_at: 1234,
         }];
         let path = directory.path().join("library-index.json");
-        write_json_safely(&path, &index).expect("write index");
+        write_json_safely(&path, &index).expect("write initial index");
+        let replacement = vec![LibraryDocument {
+            id: "doc-456".to_string(),
+            name: "Second book.pdf".to_string(),
+            added_at: 5678,
+        }];
+        write_json_safely(&path, &replacement).expect("atomically replace existing index");
         let restored = read_index(directory.path()).expect("read index");
         assert_eq!(restored.len(), 1);
-        assert_eq!(restored[0].id, "doc-123");
-        assert_eq!(restored[0].name, "Kashf al-Shubuhat.pdf");
+        assert_eq!(restored[0].id, "doc-456");
+        assert_eq!(restored[0].name, "Second book.pdf");
+    }
+
+    #[test]
+    fn study_metadata_round_trips_with_pin_and_annotation_content() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("study.json");
+        let data = DocumentStudyData {
+            pins: vec![serde_json::json!({"type":"pin","number":1,"noteContent":"<p>Note</p>"})],
+            marks: vec![serde_json::json!({"type":"highlight","page":2,"locked":true})],
+            next_pin_number: 2,
+        };
+        write_json_safely(&path, &data).expect("write study metadata");
+        let raw = fs::read_to_string(path).expect("read study metadata");
+        let restored: DocumentStudyData = serde_json::from_str(&raw).expect("parse study metadata");
+        assert_eq!(restored.pins.len(), 1);
+        assert_eq!(restored.marks.len(), 1);
+        assert_eq!(restored.next_pin_number, 2);
     }
 }
