@@ -123,7 +123,9 @@ function moveMark(mark: PDFMark, dx: number, dy: number): PDFMark {
 function resizeMark(mark: PDFMark, handle: Handle, dx: number, dy: number): PDFMark {
   if (mark.type === "symbol") {
     const initial = Math.max(.014, Number(mark.size) || .026);
-    const direction = handle.includes("e") || handle.includes("s") ? 1 : -1;
+    const outwardX = handle.includes("e") ? Math.sign(dx) : handle.includes("w") ? -Math.sign(dx) : 0;
+    const outwardY = handle.includes("s") ? Math.sign(dy) : handle.includes("n") ? -Math.sign(dy) : 0;
+    const direction = (outwardX + outwardY) / (Number(Boolean(outwardX)) + Number(Boolean(outwardY)) || 1);
     const size = Math.max(.014, Math.min(.16, initial + direction * Math.max(Math.abs(dx), Math.abs(dy)) * 2));
     return { ...mark, size };
   }
