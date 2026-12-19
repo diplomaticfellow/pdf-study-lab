@@ -124,10 +124,10 @@ function resizeMark(mark: PDFMark, handle: Handle, dx: number, dy: number): PDFM
     return { ...mark, size };
   }
   if (mark.type === "underline") {
-    if (handle === "w" || handle === "nw" || handle === "sw") {
-      return { ...mark, x1: clampMarkPoint((mark.x1 ?? .1) + dx), y1: clampMarkPoint((mark.y1 ?? .5) + dy) };
-    }
-    return { ...mark, x2: clampMarkPoint((mark.x2 ?? .2) + dx), y2: clampMarkPoint((mark.y2 ?? mark.y1 ?? .5) + dy) };
+    const x1 = mark.x1 ?? .1, x2 = mark.x2 ?? .2;
+    const moveFirstEndpoint = handle === "w" || handle === "nw" || handle === "sw" ? x1 <= x2 : x1 > x2;
+    if (moveFirstEndpoint) return { ...mark, x1: clampMarkPoint(x1 + dx), y1: clampMarkPoint((mark.y1 ?? .5) + dy) };
+    return { ...mark, x2: clampMarkPoint(x2 + dx), y2: clampMarkPoint((mark.y2 ?? mark.y1 ?? .5) + dy) };
   }
   const initial = markBounds(mark);
   let left = initial.x, top = initial.y, right = initial.x + initial.w, bottom = initial.y + initial.h;
