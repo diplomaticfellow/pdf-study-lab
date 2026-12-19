@@ -92,7 +92,6 @@ export function ImageOcrImport({onExtracted}:Props){
       setProgress(Math.round((done/total)*100));
       canvas.width=0;canvas.height=0;
      }
-     await pdf.destroy();
     }else{
      setMessage((mode==="handwritten"?"Handwriting":"Printed OCR")+" · "+file.name);
      const text=mode==="handwritten"
