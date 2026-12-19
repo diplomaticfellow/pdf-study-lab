@@ -35,7 +35,7 @@ For a rectangle, the coordinates refer to the page's full rendered bounds, not t
 
 ### In notes
 
-Type `[[` and search the source suggestions. Press Enter to insert a link. Type `![[(`? No—use `![[` to insert a source embed card. The embed contains the source URI and a cached text/image preview where one is available; the URI remains the authoritative target.
+Type `[[` and search the source suggestions. Press Enter to insert a link. Type `![[` to insert a source embed card. The embed contains the source URI and a cached text/image preview where one is available; the URI remains the authoritative target.
 
 Suggestions include notes, note blocks, imported book passages, PDF pages, pins, marks, crops, and recently selected PDF quotes.
 
@@ -50,7 +50,7 @@ A quote pointer is based on PDF.js text offsets within one page. It requires a r
 
 ### Backlinks
 
-Backlinks are calculated by reversing the same source-to-target relationships. The note footer and PDF view display linked mentions pointing at the current source. There is no manually maintained backlinks list.
+Backlinks are calculated by reversing the same source-to-target relationships. The note footer, PDF view and imported book passage view display linked mentions pointing at the current source. There is no manually maintained backlinks list.
 
 ## What the graph means
 
@@ -67,7 +67,7 @@ The graph is deliberately source-centred. A note is not the only meaningful node
 - Note block IDs are stored in note HTML.
 - PDF text offsets and crop coordinates are stored as URIs/annotation metadata; PDF/image binaries are unchanged.
 - ZIP workspace backups include note content, connections, PDF annotations/crops and manually uploaded PDFs.
-- The current graph layout is stored locally in the browser. Export/restore support for the graph layout is included separately from the pointer records.
+- The current graph layout is stored locally in the browser and included in ZIP workspace backups.
 - A future server/cloud store can persist `PointerReference` records with the same schema.
 
 ## Current limits
