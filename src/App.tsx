@@ -348,8 +348,15 @@ function App() {
       setUploadStatus("Imported " + additions.length + " PDF" + (additions.length === 1 ? "" : "s") + ". All pages were rasterized.");
       setDocumentQuery("");
     } catch (error) {
-      Object.values(urls).forEach(URL.revokeObjectURL);
-      setUploadStatus(error instanceof Error ? error.message : "PDF import failed. Check the file and available browser storage.");
+      if (additions.length) {
+        setFiles(current => [...current, ...additions]);
+        setLocalUrls(current => ({ ...current, ...urls }));
+        setPinsByFile(current => ({ ...current, ...emptyPins }));
+      }
+      const message = error instanceof Error ? error.message : "PDF import failed. Check the file and available browser storage.";
+      setUploadStatus(additions.length
+        ? "Imported " + additions.length + " PDF" + (additions.length === 1 ? "" : "s") + ". Another file could not be imported: " + message
+        : message);
     } finally {
       setUploading(false);
     }
