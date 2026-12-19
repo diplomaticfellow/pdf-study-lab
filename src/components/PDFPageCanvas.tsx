@@ -1,18 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Trash2, X } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
-import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation } from "./pdfTypes";
+import type { NewPDFAnnotationInput, PDFAnnotation, PDFTextAnnotation, PDFRevisionSymbol, PDFPinAnnotation, PDFImageAnnotation } from "./pdfTypes";
 import { formatTimestamp } from "./pdfTypes";
 
 export type PDFToolMode = "select" | "highlight" | "underline" | "bracket" | "text" | "pin" | PDFRevisionSymbol;
 interface PDFPageCanvasProps {
  pdfDoc:PDFDocumentProxy; pageNumber:number; containerWidth:number; zoom:number; defaultAspectRatio:number;
- activeTool:PDFToolMode; activeColor:string; activeStars:1|2|3; annotations:PDFAnnotation[];
+ activeTool:PDFToolMode; activeColor:string; activeStars:1|2|3|4|5|6|7; activeArrowStars:0|1|2|3; annotations:PDFAnnotation[];
  currentLessonNumber:number; currentLessonTitle:string; liveSeconds:number; playerReady:boolean; bookmarked:boolean;
  onAddAnnotation:(input:NewPDFAnnotationInput)=>void;
  onUpdateText:(id:string,updates:Partial<Pick<PDFTextAnnotation,"text"|"x"|"y"|"w"|"h"|"fontSize"|"fontFamily"|"bold"|"italic"|"underline"|"textColor"|"backgroundColor"|"backgroundOpacity"|"textAlign"|"padding">>)=>void;
  onUpdateAnnotation:(id:string,updates:Partial<PDFAnnotation>)=>void;
  onDeleteAnnotation:(id:string)=>void; onOpenPin:(noteId:string)=>void; onJumpToLectureTimestamp:(lessonNumber:number|undefined,seconds:number)=>void;
+ linkTargets?:{id:string;label:string}[];onCreateLink?:(fromId:string,toId:string)=>void;onOpenReference?:(targetId:string)=>void;
  registerPageElement:(pageNumber:number,el:HTMLDivElement|null)=>void;
 }
 type Point={x:number;y:number};
@@ -29,7 +30,7 @@ function alphaColor(color:string,opacity:number){
 const FONT_STACKS={auto:"inherit",sans:"Arial, sans-serif",serif:"Georgia, serif",arabic:'Amiri, "Noto Naskh Arabic", serif'} as const;
 
 export function PDFPageCanvas(props:PDFPageCanvasProps){
- const {pdfDoc,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
+ const {pdfDoc,pageNumber,containerWidth,zoom,defaultAspectRatio,activeTool,activeColor,activeStars,activeArrowStars,annotations,onAddAnnotation,onUpdateText,onUpdateAnnotation,onDeleteAnnotation,onOpenPin,onOpenReference,onCreateLink,linkTargets=[],registerPageElement,bookmarked,currentLessonNumber,liveSeconds,playerReady}=props;
  const wrapperRef=useRef<HTMLDivElement|null>(null),canvasRef=useRef<HTMLCanvasElement|null>(null),overlayRef=useRef<HTMLDivElement|null>(null);
  const [isNearViewport,setIsNearViewport]=useState(pageNumber<=3);
  const [baseSize,setBaseSize]=useState<{width:number;height:number}|null>(null);
@@ -37,13 +38,16 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const [draftTextBox,setDraftTextBox]=useState<Rect|null>(null),[draftText,setDraftText]=useState(""),[draftReference,setDraftReference]=useState("");
  const [linkLectureTime,setLinkLectureTime]=useState(false);
  const [selectedTextId,setSelectedTextId]=useState<string|null>(null),[editingTextId,setEditingTextId]=useState<string|null>(null),[editText,setEditText]=useState("");
- const [selectedSymbolId,setSelectedSymbolId]=useState<string|null>(null);
+ const [selectedSymbolId,setSelectedSymbolId]=useState<string|null>(null),[selectedImageId,setSelectedImageId]=useState<string|null>(null);
  const [resizeStart,setResizeStart]=useState<ResizeStart|null>(null),[resizePreview,setResizePreview]=useState<{id:string;rect:Rect}|null>(null);
  const [moveStart,setMoveStart]=useState<{id:string;clientX:number;clientY:number;rect:Rect}|null>(null),[movePreview,setMovePreview]=useState<{id:string;rect:Rect}|null>(null);
  const [markMoveStart,setMarkMoveStart]=useState<{id:string;clientX:number;clientY:number;kind:"point"|"rect"|"line";coords:Record<string,number>}|null>(null);
+ const [markMovePreview,setMarkMovePreview]=useState<Record<string,number>|null>(null);
+ const didMoveMarkRef=useRef(false);
  const targetCssWidth=Math.max(220,(containerWidth>0?containerWidth-24:360)*zoom);
  const cssWidth=targetCssWidth,cssHeight=baseSize?(baseSize.height/baseSize.width)*cssWidth:cssWidth*defaultAspectRatio;
  const textBoxes=annotations.filter((a):a is PDFTextAnnotation=>a.type==="text");
+ const images=annotations.filter((a):a is PDFImageAnnotation=>a.type==="image");
  const symbols=annotations.filter(a=>a.type==="symbol");
 
  useEffect(()=>{const selected=textBoxes.find(a=>a.id===selectedTextId);if(!selected){setEditingTextId(null);return}setEditText(selected.text)},[selectedTextId,annotations]);
@@ -71,7 +75,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   return{x:clamp((clientX-rect.left)/rect.width,0,1),y:clamp((clientY-rect.top)/rect.height,0,1)};
  };
  const handlePointerDown=(event:React.PointerEvent<HTMLDivElement>)=>{
-  if(activeTool==="select"||(event.target as HTMLElement).closest("[data-annot-ui]"))return;
+  if(activeTool==="select"){if(!(event.target as HTMLElement).closest("[data-annot-ui]")){setSelectedTextId(null);setSelectedSymbolId(null);setSelectedImageId(null);}return;}
+  if((event.target as HTMLElement).closest("[data-annot-ui]"))return;
   const point=getRelativeCoords(event.clientX,event.clientY);
   try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
   setDragOrigin(point);setDragCurrent(point);
@@ -98,11 +103,11 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
  const handlePointerUp=(event:React.PointerEvent<HTMLDivElement>)=>{
   const rect=overlayRef.current?.getBoundingClientRect();
   if(moveStart){
-   if(rect&&rect.width>0&&rect.height>0){const next=movePreview?.rect??{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)};onUpdateText(moveStart.id,{x:next.x,y:next.y})}
+   if(rect&&rect.width>0&&rect.height>0){const next=movePreview?.rect??{...moveStart.rect,x:clamp(moveStart.rect.x+(event.clientX-moveStart.clientX)/rect.width,0,1-moveStart.rect.w),y:clamp(moveStart.rect.y+(event.clientY-moveStart.clientY)/rect.height,0,1-moveStart.rect.h)};onUpdateAnnotation(moveStart.id,{x:next.x,y:next.y})}
    setMoveStart(null);setMovePreview(null);return;
   }
   if(resizeStart){
-   const next=resizePreview?.rect??resizeStart.rect;onUpdateText(resizeStart.id,next);setResizeStart(null);setResizePreview(null);return;
+   const next=resizePreview?.rect??resizeStart.rect;onUpdateAnnotation(resizeStart.id,next);setResizeStart(null);setResizePreview(null);return;
   }
   if(!dragOrigin){setDragCurrent(null);return}
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
@@ -123,8 +128,8 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
    setDraftText("");setDraftReference("");setLinkLectureTime(false);setDraftTextBox({x,y,w,h});
   }else if(activeTool==="pin"){
    onAddAnnotation({type:"pin",page:pageNumber,color:activeColor,x:point.x,y:point.y});
-  }else if(activeTool==="tick"||activeTool==="square"||activeTool==="arrow"||activeTool==="star"){
-   onAddAnnotation({type:"symbol",page:pageNumber,color:activeColor,x:point.x,y:point.y,symbol:activeTool,stars:activeTool==="star"?activeStars:undefined});
+  }else if(activeTool==="tick"||activeTool==="square"||activeTool==="arrow"||activeTool==="optional-arrow"||activeTool==="star"||activeTool==="memorise"){
+   onAddAnnotation({type:"symbol",page:pageNumber,color:activeColor,x:point.x,y:point.y,symbol:activeTool,stars:activeTool==="star"?activeStars:undefined,arrowStars:activeTool==="arrow"&&activeArrowStars?activeArrowStars:undefined});
   }
   setDragOrigin(null);setDragCurrent(null);
  };
@@ -145,15 +150,15 @@ export function PDFPageCanvas(props:PDFPageCanvasProps){
   setSelectedTextId(null);setSelectedSymbolId(item.type==="symbol"?item.id:null);
   setMarkMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,kind,coords});
  };
- const startMove=(event:React.PointerEvent<HTMLDivElement>,item:PDFTextAnnotation)=>{
+ const startMove=(event:React.PointerEvent<HTMLDivElement>,item:PDFTextAnnotation|PDFImageAnnotation)=>{
   if(activeTool!=="select"||editingTextId===item.id||(event.target as HTMLElement).closest("[data-annot-control]"))return;
   event.preventDefault();event.stopPropagation();try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
-  setSelectedTextId(item.id);setSelectedSymbolId(null);setMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
+  setSelectedTextId(item.type==="text"?item.id:null);setSelectedImageId(item.type==="image"?item.id:null);setSelectedSymbolId(null);setMoveStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
   setMovePreview({id:item.id,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
  };
- const startResize=(event:React.PointerEvent<HTMLButtonElement>,item:PDFTextAnnotation,edge:ResizeEdge)=>{
+ const startResize=(event:React.PointerEvent<HTMLButtonElement>,item:PDFTextAnnotation|PDFImageAnnotation,edge:ResizeEdge)=>{
   event.preventDefault();event.stopPropagation();try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
-  setSelectedTextId(item.id);setResizeStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h},edge});
+  setSelectedTextId(item.type==="text"?item.id:null);setSelectedImageId(item.type==="image"?item.id:null);setResizeStart({id:item.id,clientX:event.clientX,clientY:event.clientY,rect:{x:item.x,y:item.y,w:item.w,h:item.h},edge});
   setResizePreview({id:item.id,rect:{x:item.x,y:item.y,w:item.w,h:item.h}});
  };
  const toolHandleStyle=(position:Record<string,string>):React.CSSProperties=>({position:"absolute",width:9,height:9,borderRadius:2,background:"#d8aa63",border:"1px solid #4b2618",zIndex:30,...position});
