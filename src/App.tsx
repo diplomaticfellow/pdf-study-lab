@@ -181,9 +181,9 @@ function App() {
           const root = await getNativeLibraryRoot();
           if (cancelled) return;
           if (!root) { setReady(true); return; }
-          setLibraryRoot(root);
           const restored = await hydrateNativeLibrary();
           if (cancelled) { Object.values(restored.urls).forEach(URL.revokeObjectURL); return; }
+          setLibraryRoot(root);
           setFiles(restored.files);
           setLocalUrls(restored.urls);
           setPinsByFile(restored.pins);
@@ -251,8 +251,8 @@ function App() {
       const selected = await chooseNativeLibraryFolder();
       if (!selected) return;
       const root = await setNativeLibraryRoot(selected);
-      setLibraryRoot(root);
       const restored = await hydrateNativeLibrary();
+      setLibraryRoot(root);
       setFiles(restored.files);
       setLocalUrls(restored.urls);
       setPinsByFile(restored.pins);
