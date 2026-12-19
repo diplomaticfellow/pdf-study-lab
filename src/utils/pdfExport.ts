@@ -21,8 +21,9 @@ function symbolPath(page:PDFPage,annotation:PDFSymbolAnnotation,pageWidth:number
  const line=(x1:number,y1:number,x2:number,y2:number)=>page.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},thickness:2.2,color,opacity:.98});
  if(annotation.symbol==="tick"){line(cx-size*.5,cy,cx-size*.12,cy-size*.36);line(cx-size*.12,cy-size*.36,cx+size*.55,cy+size*.4);return}
  if(annotation.symbol==="square"){page.drawRectangle({x:cx-size*.55,y:cy-size*.55,width:size*1.1,height:size*1.1,borderColor:color,borderWidth:2,borderOpacity:.98,opacity:0});return}
- if(annotation.symbol==="arrow"){line(cx-size*.55,cy,cx+size*.55,cy);line(cx+size*.55,cy,cx+size*.12,cy+size*.38);line(cx+size*.55,cy,cx+size*.12,cy-size*.38);return}
- const count=annotation.stars||1,starSize=13,totalWidth=count*starSize+(count-1)*2,startX=cx-totalWidth/2+starSize/2;
+ if(annotation.symbol==="memorise"){page.drawRectangle({x:cx-size*.62,y:cy-size*.62,width:size*1.24,height:size*1.24,borderColor:color,borderWidth:1.8,color:rgb(1,1,1),opacity:1});line(cx-size*.3,cy-size*.35,cx-size*.3,cy+size*.35);line(cx-size*.3,cy+size*.35,cx,cy-size*.05);line(cx,cy-size*.05,cx+size*.3,cy+size*.35);line(cx+size*.3,cy+size*.35,cx+size*.3,cy-size*.35);return}
+ if(annotation.symbol==="arrow"||annotation.symbol==="optional-arrow"){line(cx-size*.55,cy,cx+size*.55,cy);line(cx+size*.55,cy,cx+size*.12,cy+size*.38);line(cx+size*.55,cy,cx+size*.12,cy-size*.38);return}
+ const count=annotation.stars||1,starSize=11,totalWidth=count*starSize+(count-1)*1,startX=cx-totalWidth/2+starSize/2;
  for(let index=0;index<count;index++){
   const sx=startX+index*(starSize+2),outer=starSize/2,inner=outer*.42,points:{x:number;y:number}[]=[];
   for(let i=0;i<10;i++){const radius=i%2===0?outer:inner,angle=-Math.PI/2+i*Math.PI/5;points.push({x:sx+Math.cos(angle)*radius,y:cy+Math.sin(angle)*radius})}
@@ -100,6 +101,14 @@ export async function buildAnnotatedPdfBytes(originalPdfBytes:ArrayBuffer|Uint8A
    const cx=annotation.x*pageWidth,cy=pageHeight-annotation.y*pageHeight;
    page.drawCircle({x:cx,y:cy,size:10,color,borderColor:rgb(1,1,1),borderWidth:1.4});
    page.drawText(String(annotation.number??""),{x:cx-4.5,y:cy-3.2,size:8,font,color:rgb(1,1,1)});
+  }else if(annotation.type==="image"){
+   const match=new RegExp("^data:image/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$").exec(annotation.src);
+   if(!match)continue;
+   const binary=atob(match[2]!),imageBytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)imageBytes[i]=binary.charCodeAt(i);
+   const image=match[1]==="png"?await pdfDoc.embedPng(imageBytes):await pdfDoc.embedJpg(imageBytes);
+   const x=annotation.x*pageWidth,y=pageHeight-(annotation.y+annotation.h)*pageHeight;
+   page.drawImage(image,{x,y,width:Math.max(8,annotation.w*pageWidth),height:Math.max(8,annotation.h*pageHeight)});
   }else if(annotation.type==="text"){
    const boxX=annotation.x*pageWidth,boxWidth=Math.max(8,annotation.w*pageWidth),boxHeight=Math.max(6,annotation.h*pageHeight),boxY=Math.max(0,pageHeight-(annotation.y+annotation.h)*pageHeight);
    const rendered=await textBoxPngBytes(annotation,boxWidth,boxHeight,pageHeight-annotation.y*pageHeight);
