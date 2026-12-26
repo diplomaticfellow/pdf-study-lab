@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="description" content="Shihab privacy policy for the Windows desktop study workspace.">
+  <link rel="canonical" href="https://shihab-study.pages.dev/privacy.html">
+  <meta property="og:url" content="https://shihab-study.pages.dev/privacy.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Privacy — Shihab">
+  <meta property="og:description" content="How Shihab handles local library files, backups and optional connected storage.">
+  <meta property="og:image" content="/assets/shihab-logo.png">
+  <title>Privacy — Shihab</title>
+  <link rel="icon" type="image/png" href="/assets/shihab-logo.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Shihab home"><img src="/assets/shihab-logo.png" alt=""><span>Shihab</span></a>
+    <nav aria-label="Main navigation"><a href="/#features">Features</a><a href="/#privacy">Privacy</a><a class="nav-repo" href="https://github.com/diplomaticfellow/Shihab-release">GitHub ↗</a></nav>
+  </header>
+  <main class="policy section">
+    <p class="eyebrow">SHIHAB · PRIVACY</p>
+    <h1>Privacy, plainly stated.</h1>
+    <p class="policy-intro">Shihab is a local-first Windows desktop application. This policy explains what stays on your computer, what happens when you choose Google Drive, and which aggregate project statistics are available.</p>
+    <h2>Local library storage</h2>
+    <p>When you use local library mode, PDFs, reading copies, annotations, pins, notes, tags and folder organisation are saved to the library folder you select. The app does not require an account for local use and does not send this content to a Shihab-hosted document service.</p>
+    <h2>Original PDFs</h2>
+    <p>Shihab preserves each imported original PDF and creates a separate image-based reading copy for consistent display. The reading copy is stored alongside the original in your library.</p>
+    <h2>Application analytics</h2>
+    <p>The desktop application does not send usage telemetry, installation identifiers or daily heartbeats to a Shihab analytics service. Shihab does not collect reading activity, filenames, PDFs, notes, annotations, tags, search terms or library paths for analytics. For broad adoption estimates, the project uses aggregate statistics supplied by GitHub, including release-download counts and repository traffic. These are not verified unique users or exact active-user counts.</p>
+    <h2>Backups</h2>
+    <p>Portable backup files are created at your request and saved to a destination you choose. A backup contains the documents and study data needed to restore your library. Treat it as private because it may include the full contents of your PDFs and notes.</p>
+    <h2>Optional Google Drive</h2>
+    <p>Google Drive is used only if you choose to connect it. Shihab uses Google's installed-app OAuth flow with PKCE. Drive file access is limited to the narrow <code>drive.file</code> permission, which lets Shihab manage the files it creates for its own library rather than granting unrestricted access to your entire Drive. The OAuth request also asks for Google's standard <code>openid</code>, <code>email</code> and <code>profile</code> identity scopes so the app can display the connected account. Access tokens are held in memory and refresh tokens are stored in the operating system credential store. Revisioned library data and optional readable copies are stored in your own Google Drive. Shihab does not request Gmail permissions and does not read Gmail messages, contacts or mailbox data.</p>
+    <h2>Third-party services</h2>
+    <p>The public source code and eventual download releases are hosted by GitHub. The public website may be hosted by a static website provider. Those providers process requests under their own policies. Shihab's local-library mode does not require a Shihab-operated document server.</p>
+    <h2>Questions and security reports</h2>
+    <p>For questions, bug reports or security concerns, use the project's <a href="https://github.com/diplomaticfellow/Shihab-release/issues">GitHub issue tracker</a> or the instructions in <a href="https://github.com/diplomaticfellow/Shihab-release/blob/feature/windows-tauri-desktop/SECURITY.md">SECURITY.md</a>.</p>
+    <p class="policy-date">Last updated: December 23, 2026.</p>
+  </main>
+  <footer class="site-footer"><a class="brand" href="/"><img src="/assets/shihab-logo.png" alt=""><span>Shihab</span></a><span>Built for focused study.</span><div><a href="/">Home</a><a href="https://github.com/diplomaticfellow/Shihab-release/issues">Support &amp; feedback</a><a href="https://github.com/diplomaticfellow/Shihab-release">GitHub</a></div></footer>
+</body>
+</html>

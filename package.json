@@ -1,15 +1,24 @@
 {
-  "name": "pdf-study-lab",
+  "name": "shihab",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "pdfs:scan": "node scripts/generate-pdf-manifest.mjs",
-    "predev": "npm run pdfs:scan",
-    "prebuild": "npm run pdfs:scan"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "benchmark:library": "node --expose-gc --experimental-strip-types scripts/benchmark-library-scale.mjs",
+    "predev": "npm run bundle:guard && npm run pdfjs:assets",
+    "prebuild": "npm run bundle:guard && npm run pdfjs:assets",
+    "tauri": "tauri",
+    "desktop:dev": "npm run icons:generate && tauri dev",
+    "desktop:build": "npm run icons:generate && tauri build",
+    "desktop:msix": "npm run desktop:build -- --no-bundle && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-msix.ps1",
+    "desktop:msix:store": "npm run desktop:build -- --no-bundle && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-msix.ps1 -StoreSubmission",
+    "pdfjs:assets": "node scripts/copy-pdfjs-assets.mjs",
+    "icons:generate": "tauri icon public/favicon/logo.png --output src-tauri/icons",
+    "bundle:guard": "node scripts/assert-no-bundled-user-pdfs.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.0",
@@ -20,11 +29,25 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.1.0",
-    "vite": "^8.1.7"
+    "vite": "^8.1.7",
+    "@tiptap/react": "^3.0.0",
+    "@tiptap/starter-kit": "^3.0.0",
+    "@tiptap/extension-highlight": "^3.0.0",
+    "jszip": "^3.10.1",
+    "@tiptap/extension-underline": "^3.0.0",
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tiptap/core": "^3.0.0",
+    "@fontsource-variable/manrope": "5.3.2"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "@types/node": "^24.0.0",
+    "@tauri-apps/cli": "^2.0.0"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

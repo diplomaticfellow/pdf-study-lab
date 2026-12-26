@@ -1,0 +1,77 @@
+name: Draft Windows Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    name: Build Windows installers (unsigned draft)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Verify release tag matches application versions
+        shell: pwsh
+        run: |
+          $tagVersion = $env:GITHUB_REF_NAME.TrimStart('v')
+          $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $cargoVersion = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($tagVersion -ne $packageVersion -or $tagVersion -ne $tauriVersion -or $tagVersion -ne $cargoVersion) {
+            throw "Tag v$tagVersion must match package.json, tauri.conf.json and Cargo.toml versions."
+          }
+      - name: Run application tests
+        run: npm test
+      - name: Run native tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build the Windows app and standalone NSIS installer
+        shell: pwsh
+        env:
+          SHIHAB_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.SHIHAB_GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SHIHAB_GOOGLE_OAUTH_CLIENT_SECRET)) {
+            Write-Host "::warning::SHIHAB_GOOGLE_OAUTH_CLIENT_SECRET is not configured. This will be a local-only build; Google Drive sync will be unavailable."
+          } else {
+            Write-Host "Google Drive OAuth configuration is present. Building the Drive-enabled installer."
+          }
+          npm run desktop:build -- --bundles nsis
+      - name: Create a draft GitHub Release with the standalone Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem "src-tauri/target/release/bundle/nsis" -Filter "*.exe" -File)
+          if ($installers.Count -ne 1) {
+            throw "Expected exactly one standalone NSIS setup installer. Found $($installers.Count)."
+          }
+          $assets = @($installers[0].FullName)
+          $notes = @"
+          **TEST BUILD — NOT SIGNED**
+
+          This draft contains one standalone Windows setup installer (.exe), so users will not need to extract an archive. It is unsigned and is for release acceptance only. Do not publish it to users until Shihab's installer has an approved Authenticode code-signing signature and the final Windows installation checks pass. The Microsoft Store MSIX remains a separate distribution route.
+          "@
+          $arguments = @(
+            "release", "create", $env:GITHUB_REF_NAME,
+            "--verify-tag",
+            "--title", "Shihab $env:GITHUB_REF_NAME",
+            "--notes", $notes,
+            "--draft"
+          ) + $assets
+          & gh @arguments
+          if ($LASTEXITCODE -ne 0) {
+            throw "GitHub CLI failed to create the draft Shihab release."
+          }

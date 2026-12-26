@@ -1,0 +1,66 @@
+name: Snapshot release downloads
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-download-snapshots
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+
+      - name: Snapshot cumulative GitHub Release asset downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot_date="$(date -u +%F)"
+          mkdir -p analytics
+          file="analytics/release-downloads.csv"
+          rows="$(mktemp)"
+          updated="$(mktemp)"
+
+          gh api --paginate "repos/${REPOSITORY}/releases?per_page=100" \
+            | jq -s -r --arg date "${snapshot_date}" '
+                add // []
+                | .[]
+                | . as $release
+                | .assets[]?
+                | [$date, $release.tag_name, .name, (.download_count | tostring)]
+                | @csv
+              ' > "${rows}"
+
+          if [ ! -f "${file}" ]; then
+            printf 'snapshot_date,tag_name,asset_name,download_count\n' > "${file}"
+          fi
+
+          head -n 1 "${file}" > "${updated}"
+          awk -F, -v day="\"${snapshot_date}\"" 'NR > 1 && $1 != day { print }' "${file}" >> "${updated}"
+          cat "${rows}" >> "${updated}"
+          mv "${updated}" "${file}"
+          rm -f "${rows}"
+
+          if git diff --quiet -- "${file}"; then
+            echo "No release asset download counters changed."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${file}"
+          git commit -m "chore(analytics): snapshot release downloads ${snapshot_date}"
+          git push
