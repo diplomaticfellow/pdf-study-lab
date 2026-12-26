@@ -2546,3 +2546,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     padding: 10px;
   }
 }
+
+
+/* Notes also supports page-level scrolling, in addition to the existing
+   list/editor scroll areas. Keep the change scoped to the Notes view. */
+.knowledge-page.knowledge-page-notes {
+  overflow-x: clip;
+  overflow-y: auto;
+}
+.knowledge-page.knowledge-page-notes > .knowledge-notes-layout {
+  height: auto;
+  flex: 0 0 auto;
+  overflow: visible;
+}
